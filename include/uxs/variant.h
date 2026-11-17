@@ -379,7 +379,7 @@ class variant {
     friend struct variant_type_impl;
 
     template<typename U, typename Ty, typename = void>
-    struct getters_specializer;
+    struct getters;
 
     UXS_EXPORT static detail::variant_vtable_t* vtables_[];
     detail::variant_vtable_t* vtable_ = nullptr;
@@ -460,7 +460,7 @@ UXS_VARIANT_IMPLEMENT_SCALAR_GETTERS(long double, double);
 #undef UXS_VARIANT_IMPLEMENT_SCALAR_GETTERS
 
 template<typename U, typename Ty, typename>
-struct variant::getters_specializer {
+struct variant::getters {
     template<typename Ty_ = Ty, typename = std::enable_if_t<is_variant_compatible<Ty_>::value>>
     static Ty_ as(const variant& v) {
         auto result = v.get_impl<Ty>();
@@ -470,7 +470,7 @@ struct variant::getters_specializer {
 };
 
 template<typename U, typename Ty>
-struct variant::getters_specializer<U, Ty, std::enable_if_t<std::is_reference<U>::value>> {
+struct variant::getters<U, Ty, std::enable_if_t<std::is_reference<U>::value>> {
     template<typename U_ = U, typename = std::enable_if_t<std::is_const<std::remove_reference_t<U_>>::value>>
     static U_ as(const variant& v) {
         auto* val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
@@ -489,12 +489,12 @@ struct variant::getters_specializer<U, Ty, std::enable_if_t<std::is_reference<U>
 
 template<typename U, typename>
 U variant::as_impl() const {
-    return getters_specializer<U, std::decay_t<U>>::as(*this);
+    return getters<U, std::decay_t<U>>::as(*this);
 }
 
 template<typename U, typename>
 U variant::as_impl() {
-    return getters_specializer<U, std::decay_t<U>>::as(*this);
+    return getters<U, std::decay_t<U>>::as(*this);
 }
 
 template<typename Ty, typename>

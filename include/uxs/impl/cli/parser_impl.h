@@ -265,7 +265,7 @@ void print_text_with_margin(basic_iobuf<CharT>& out, std::basic_string_view<Char
         auto end_it = std::find(it, text.end(), '\n');
         if (end_it != text.end()) { ++end_it; }
         if (it != text.begin()) { out.fill_n(left_margin, ' '); }
-        out.write(est::as_span(&*it, end_it - it));
+        out.write(est::as_span(&*it, static_cast<std::size_t>(end_it - it)));
         it = end_it;
     }
 }
