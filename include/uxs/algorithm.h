@@ -47,14 +47,14 @@ bool contains(const Range& r, const Key& k) {
 namespace detail {
 template<typename Container, typename Range, typename Val>
 auto erase_impl(Container& c, Range&& r, const Val& v) -> decltype(std::begin(c) + 1 == std::end(r), c.size()) {
-    const auto prev_sz = c.size();
+    const auto old_size = c.size();
     c.erase(std::remove(std::begin(r), std::end(r), v), std::end(r));
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 template<typename Container, typename Range, typename Val, typename... Dummy>
 auto erase_impl(Container& c, Range&& r, const Val& v, Dummy&&...) -> decltype(std::end(c) == std::end(r), c.size()) {
     static_assert(sizeof...(Dummy) == 0, "invalid function argument count");
-    const auto prev_sz = c.size();
+    const auto old_size = c.size();
     auto first = std::begin(r);
     const auto last = std::end(r);
     while (first != last) {
@@ -64,7 +64,7 @@ auto erase_impl(Container& c, Range&& r, const Val& v, Dummy&&...) -> decltype(s
             ++first;
         }
     }
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 template<typename Container, typename Val>
 auto erase_test_associative(Container& c, const Val& v)
@@ -92,9 +92,9 @@ auto erase(Container& c, Range&& r, const Val& v) -> decltype(c.size()) {
 
 template<typename Container, typename Range>
 auto erase_range(Container& c, Range&& r) -> decltype(std::end(c) == std::end(r), c.size()) {
-    const auto prev_sz = c.size();
+    const auto old_size = c.size();
     c.erase(std::begin(r), std::end(r));
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 
 // ---- erase_if
@@ -102,14 +102,14 @@ auto erase_range(Container& c, Range&& r) -> decltype(std::end(c) == std::end(r)
 namespace detail {
 template<typename Container, typename Range, typename Pred>
 auto erase_if_impl(Container& c, Range&& r, Pred p) -> decltype(std::begin(c) + 1 == std::end(r), c.size()) {
-    const auto prev_sz = c.size();
+    const auto old_size = c.size();
     c.erase(std::remove_if(std::begin(r), std::end(r), p), std::end(r));
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 template<typename Container, typename Range, typename Pred, typename... Dummy>
 auto erase_if_impl(Container& c, Range&& r, Pred p, Dummy&&...) -> decltype(std::end(c) == std::end(r), c.size()) {
     static_assert(sizeof...(Dummy) == 0, "invalid function argument count");
-    const auto prev_sz = c.size();
+    const auto old_size = c.size();
     auto first = std::begin(r);
     const auto last = std::end(r);
     while (first != last) {
@@ -119,7 +119,7 @@ auto erase_if_impl(Container& c, Range&& r, Pred p, Dummy&&...) -> decltype(std:
             ++first;
         }
     }
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 }  // namespace detail
 
@@ -138,16 +138,16 @@ auto erase_if(Container& c, Range&& r, Pred p) -> decltype(c.size()) {
 namespace detail {
 template<typename Container, typename Range, typename Pred>
 auto erase_duplicates_impl(Container& c, Range&& r, Pred p) -> decltype(std::begin(c) + 1 == std::end(r), c.size()) {
-    const auto prev_sz = c.size();
+    const auto old_size = c.size();
     c.erase(std::unique(std::begin(r), std::end(r), p), std::end(r));
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 template<typename Container, typename Range, typename Pred, typename... Dummy>
 auto erase_duplicates_impl(Container& c, Range&& r, Pred p, Dummy&&...)
     -> decltype(std::end(c) == std::end(r), c.size()) {
     static_assert(sizeof...(Dummy) == 0, "invalid function argument count");
-    const auto prev_sz = c.size();
-    if (prev_sz == 0) { return 0; }
+    const auto old_size = c.size();
+    if (old_size == 0) { return 0; }
     auto first0 = std::begin(r);
     auto first = std::next(first0);
     const auto last = std::end(r);
@@ -159,7 +159,7 @@ auto erase_duplicates_impl(Container& c, Range&& r, Pred p, Dummy&&...)
             ++first;
         }
     }
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 }  // namespace detail
 
@@ -332,10 +332,10 @@ auto binary_erase_one(Container& c, const Key& k, KeyFn fn = KeyFn{}) -> decltyp
 
 template<typename Container, typename Key, typename KeyFn = est::identity>
 auto binary_erase_all(Container& c, const Key& k, KeyFn fn = KeyFn{}) -> decltype(std::end(c)) {
-    const auto prev_sz = c.size();
+    const auto old_size = c.size();
     const auto result = equal_range(c, k, fn);
     c.erase(result.first, result.second);
-    return prev_sz - c.size();
+    return old_size - c.size();
 }
 
 // ---- loop

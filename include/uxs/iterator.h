@@ -117,18 +117,18 @@ template<typename Iter>
 class iterator_range {
  public:
     using iterator = Iter;
-    UXS_CONSTEXPR iterator_range(Iter from, Iter to) : from_(from), to_(to) {}
-    UXS_CONSTEXPR Iter begin() const { return from_; }
-    UXS_CONSTEXPR Iter end() const { return to_; }
-    UXS_CONSTEXPR bool empty() const { return from_ == to_; }
+    UXS_CONSTEXPR iterator_range(Iter first, Iter last) : first_(first), last_(last) {}
+    UXS_CONSTEXPR Iter begin() const { return first_; }
+    UXS_CONSTEXPR Iter end() const { return last_; }
+    UXS_CONSTEXPR bool empty() const { return first_ == last_; }
 
  private:
-    Iter from_, to_;
+    Iter first_, last_;
 };
 
 template<typename Iter>
-UXS_CONSTEXPR iterator_range<Iter> make_range(Iter from, Iter to) {
-    return {from, to};
+UXS_CONSTEXPR iterator_range<Iter> make_range(Iter first, Iter last) {
+    return {first, last};
 }
 
 template<typename Iter>
@@ -142,8 +142,8 @@ UXS_CONSTEXPR auto make_range(Range&& r) -> iterator_range<decltype(std::end(r))
 }
 
 template<typename Iter>
-UXS_CONSTEXPR iterator_range<std::reverse_iterator<Iter>> make_reverse_range(Iter from, Iter to) {
-    return {std::make_reverse_iterator(to), std::make_reverse_iterator(from)};
+UXS_CONSTEXPR iterator_range<std::reverse_iterator<Iter>> make_reverse_range(Iter first, Iter last) {
+    return {std::make_reverse_iterator(last), std::make_reverse_iterator(first)};
 }
 
 template<typename Iter>
@@ -159,7 +159,7 @@ UXS_CONSTEXPR auto make_reverse_range(Range&& r) -> iterator_range<std::reverse_
 template<typename Iter, typename = std::enable_if_t<is_random_access_iterator<Iter>::value>>
 UXS_CONSTEXPR iterator_range<Iter> make_subrange(const std::pair<Iter, Iter>& p, std::size_t offset,
                                                  std::size_t count = dynamic_extent) {
-    std::size_t sz = p.second - p.first;
+    std::size_t sz = static_cast<std::size_t>(p.second - p.first);
     if (offset > sz) { offset = sz; }
     return {p.first + offset, p.first + (count < sz - offset ? offset + count : sz)};
 }
@@ -167,7 +167,7 @@ UXS_CONSTEXPR iterator_range<Iter> make_subrange(const std::pair<Iter, Iter>& p,
 template<typename Range>
 UXS_CONSTEXPR auto make_subrange(Range&& r, std::size_t offset, std::size_t count = dynamic_extent)
     -> std::enable_if_t<is_random_access_iterator<decltype(std::end(r))>::value, iterator_range<decltype(std::end(r))>> {
-    const std::size_t sz = std::end(r) - std::begin(r);
+    const std::size_t sz = static_cast<std::size_t>(std::end(r) - std::begin(r));
     if (offset > sz) { offset = sz; }
     return {std::begin(r) + offset, std::begin(r) + (count < sz - offset ? offset + count : sz)};
 }
@@ -409,8 +409,6 @@ class array_iterator
         ptr_ = other.ptr_, begin_ = other.begin_, end_ = other.end_;
         return *this;
     }
-    underlying_ptr_t debug_begin() const noexcept { return begin_; }
-    underlying_ptr_t debug_end() const noexcept { return end_; }
 #else   // UXS_ITERATOR_DEBUG_LEVEL != 0
     explicit array_iterator(underlying_ptr_t ptr, underlying_ptr_t /*begin*/, underlying_ptr_t /*end*/) noexcept
         : ptr_(ptr) {}
@@ -469,6 +467,10 @@ class array_iterator
     }
 
     underlying_ptr_t ptr() const noexcept { return ptr_; }
+#if UXS_ITERATOR_DEBUG_LEVEL != 0
+    underlying_ptr_t debug_begin() const noexcept { return begin_; }
+    underlying_ptr_t debug_end() const noexcept { return end_; }
+#endif  // UXS_ITERATOR_DEBUG_LEVEL != 0
 
  private:
     template<typename Traits_, bool Const_>
