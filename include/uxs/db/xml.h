@@ -8,7 +8,7 @@ namespace uxs {
 namespace db {
 namespace xml {
 
-enum class token_t : int {
+enum class token_t {
     eof = 0,
     none,
     plain_text,
@@ -18,7 +18,7 @@ enum class token_t : int {
     preamble,
 };
 
-enum class value_class : int {
+enum class value_class {
     empty = 0,
     null_value,
     true_value,
@@ -43,11 +43,12 @@ class UXS_EXPORT_ALL_STUFF_FOR_GNUC xml_error : public std::runtime_error {
 };
 
 namespace detail {
-enum class lex_token_t : int {
-    eof = 0,
+enum class lex_token_t {
+    eof = '\0',
     eq = '=',
     close = '>',
-    name = 256,
+    wide_char = 256,
+    name,
     predef_entity,
     entity,
     string,
@@ -83,17 +84,17 @@ class parser_iterator : public est::input_iterator_facade<parser_iterator<CharT>
     using reference = parser<CharT>&;
 
     parser_iterator() noexcept = default;
-    explicit parser_iterator(parser<CharT>& parser) noexcept : parser_(&parser) {
+    explicit parser_iterator(parser<CharT>& parser) : parser_(&parser) {
         if (parser_->next() == token_t::eof) { parser_ = nullptr; }
     }
 
     void increment() {
-        assert(parser_);
+        assert(parser_ != nullptr);
         if (parser_->next() == token_t::eof) { parser_ = nullptr; }
     }
 
     reference dereference() const noexcept {
-        assert(parser_);
+        assert(parser_ != nullptr);
         return *parser_;
     }
 
@@ -118,8 +119,8 @@ class parser {
     parser(const parser&) = delete;
     parser& operator=(const parser&) = delete;
 
-    iterator begin() noexcept { return iterator(*this); }
-    iterator end() noexcept { return iterator(); }
+    iterator begin() { return iterator(*this); }
+    iterator end() { return iterator(); }
 
     token_t next() {
         std::tie(token_type_, lexeme_) = next_impl();

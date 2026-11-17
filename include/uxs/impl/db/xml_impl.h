@@ -53,7 +53,7 @@ std::int8_t get_next_state_dispatch(int state, CharT ch, std::true_type /* one b
 
 template<typename CharT>
 std::int8_t get_next_state_dispatch(int state, CharT ch, std::false_type /* one byte */) noexcept {
-    if (ch & ~0xff) { return -1; }
+    if ((ch & ~0xff) != 0) { return -1; }
     return lex_detail::Dtran[lex_detail::dtran_width * state + lex_detail::symb2meta[static_cast<std::uint8_t>(ch)]];
 }
 
@@ -63,13 +63,30 @@ std::int8_t get_next_state(int state, CharT ch) noexcept {
 }
 
 template<typename CharT>
+lex_token_t char_to_token_dispatch(CharT ch, std::true_type /* one byte */) noexcept {
+    return static_cast<lex_token_t>(static_cast<std::uint8_t>(ch));
+}
+
+template<typename CharT>
+lex_token_t char_to_token_dispatch(CharT ch, std::false_type /* one byte */) noexcept {
+    if ((ch & ~0xff) != 0) { return lex_token_t::wide_char; }
+    return static_cast<lex_token_t>(static_cast<std::uint8_t>(ch));
+}
+
+template<typename CharT, typename = std::enable_if_t<std::is_integral<CharT>::value>>
+lex_token_t char_to_token(CharT ch) noexcept {
+    return char_to_token_dispatch(ch, std::bool_constant<sizeof(CharT) == 1>());
+}
+
+template<typename CharT>
 CharT* normalize_string(CharT* dst, const CharT* first, const CharT* last) {
     CharT* dst0 = dst;
     for (; first != last; ++dst) {
         if (*first == '\n') {
+            ++first;
             using char_tbl_t = uxs::detail::char_tbl_t;
             while (dst != dst0 && char_tbl_t::has_bits(*(dst - 1), char_tbl_t::bits::json_ws)) { --dst; }
-            while (++first != last && char_tbl_t::has_bits(*first, char_tbl_t::bits::json_ws)) {}
+            while (first != last && char_tbl_t::has_bits(*first, char_tbl_t::bits::json_ws)) { ++first; }
             *dst = ' ';
         } else {
             *dst = *first++;
@@ -80,14 +97,15 @@ CharT* normalize_string(CharT* dst, const CharT* first, const CharT* last) {
 
 template<typename CharT>
 lex_token_t lexer<CharT>::lex(string_view_type& lval) {
-    CharT string_quot = '\0';
+    constexpr CharT is_not_a_string = '\0';
+    CharT string_quot = is_not_a_string;
     bool need_to_normalize_string = false;
 
     while (in.peek() != ibuf::traits_type::eof()) {
         using char_tbl_t = uxs::detail::char_tbl_t;
         std::int8_t state = 0;
 
-        if (!string_quot) {
+        if (string_quot == is_not_a_string) {
             const CharT* curr = in.curr();
             if (char_tbl_t::has_bits(*curr, char_tbl_t::bits::json_ws)) {  // skip whitespaces
                 if (*curr == '\n') { ++ln; }
@@ -97,14 +115,14 @@ lex_token_t lexer<CharT>::lex(string_view_type& lval) {
                     return false;
                 });
                 in.setpos(curr - in.first());
-                if (!in.avail()) { continue; }
+                if (in.avail() == 0) { continue; }
             }
 
             // process the first character
             state = get_next_state(lex_detail::sc_initial, *curr);
             if (state < 0) {  // just process a single character if it can't be recognized with analyzer
                 in.advance(1);
-                if (*curr != '\"' && *curr != '\'') { return lex_token_t(*curr); }
+                if (*curr != '\"' && *curr != '\'') { return char_to_token(*curr); }
                 string_quot = *curr;
                 continue;
             }
@@ -118,7 +136,7 @@ lex_token_t lexer<CharT>::lex(string_view_type& lval) {
             });
 
             in.setpos(curr - in.first());
-            if (!in.avail()) {
+            if (in.avail() == 0) {
                 stash.append(curr0, curr);
                 continue;
             }
@@ -152,15 +170,15 @@ lex_token_t lexer<CharT>::lex(string_view_type& lval) {
 
         // accept the first character
         std::size_t llen = 1;
-        std::size_t stash_sz0 = stash.size();
+        const std::size_t stash_sz0 = stash.size();
         const CharT* first0 = in.curr() + 1;
 
         while (true) {
             const CharT* first = first0;
-            while (first != in.last()) {
+            for (; first != in.last(); ++first) {
                 const std::int8_t next_state = get_next_state(state, *first);
                 if (next_state < 0) { break; }
-                state = next_state, ++first;
+                state = next_state;
             }
 
             llen += static_cast<std::size_t>(first - first0);
@@ -195,42 +213,42 @@ lex_token_t lexer<CharT>::lex(string_view_type& lval) {
         switch (pat) {
             // ------ entities
             case lex_detail::pat_amp: {
-                if (!string_quot) {
+                if (string_quot == is_not_a_string) {
                     lval = string_literal<CharT, '&'>{}();
                     return lex_token_t::predef_entity;
                 }
                 stash += '&';
             } break;
             case lex_detail::pat_lt: {
-                if (!string_quot) {
+                if (string_quot == is_not_a_string) {
                     lval = string_literal<CharT, '<'>{}();
                     return lex_token_t::predef_entity;
                 }
                 stash += '<';
             } break;
             case lex_detail::pat_gt: {
-                if (!string_quot) {
+                if (string_quot == is_not_a_string) {
                     lval = string_literal<CharT, '>'>{}();
                     return lex_token_t::predef_entity;
                 }
                 stash += '>';
             } break;
             case lex_detail::pat_apos: {
-                if (!string_quot) {
+                if (string_quot == is_not_a_string) {
                     lval = string_literal<CharT, '\''>{}();
                     return lex_token_t::predef_entity;
                 }
                 stash += '\'';
             } break;
             case lex_detail::pat_quot: {
-                if (!string_quot) {
+                if (string_quot == is_not_a_string) {
                     lval = string_literal<CharT, '\"'>{}();
                     return lex_token_t::predef_entity;
                 }
                 stash += '\"';
             } break;
             case lex_detail::pat_entity: {
-                if (!string_quot) {
+                if (string_quot == is_not_a_string) {
                     lval = to_string_view(lexeme + 1, llen - 2);
                     return lex_token_t::entity;
                 }
@@ -250,7 +268,7 @@ lex_token_t lexer<CharT>::lex(string_view_type& lval) {
                 }
                 stash.reserve(stash.size() + utf_codec<CharT>::max_code_length);
                 const std::size_t length = utf_codec<CharT>{}.encode(unicode, stash.endp()).count;
-                if (!string_quot) {
+                if (string_quot == is_not_a_string) {
                     lval = to_string_view(stash.endp(), length);
                     return lex_token_t::predef_entity;
                 }
@@ -284,7 +302,7 @@ lex_token_t lexer<CharT>::lex(string_view_type& lval) {
         }
     }
 
-    if (string_quot) { report_error(ln, "unterminated string or unexpected string character"); }
+    if (string_quot != is_not_a_string) { report_error(ln, "unterminated string or unexpected string character"); }
 
     return lex_token_t::eof;
 }
