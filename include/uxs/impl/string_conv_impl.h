@@ -642,6 +642,13 @@ void fmt_dec(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts fmt, 
 
 // ---- integer
 
+template<typename CharT>
+unsigned fmt_index(CharT* p, std::size_t index) {
+    const unsigned len = fmt_dec_unsigned_len(index);
+    gen_digits(p, index, len);
+    return len;
+}
+
 template<typename CharT, typename Ty>
 void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
@@ -1115,6 +1122,7 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
         char_type const*, char_type const*, unsigned, int) noexcept
 
 #define UXS_SCONV_FORMAT_INSTANTIATE_IMPLEMENTATION(char_type) \
+    template UXS_EXPORT unsigned uxs::sconv::fmt_index(char_type*, std::size_t); \
     template UXS_EXPORT void uxs::sconv::fmt_boolean(uxs::basic_membuffer<char_type>&, bool, uxs::fmt_opts, \
                                                      uxs::locale_ref); \
     template UXS_EXPORT void uxs::sconv::fmt_integer_common(uxs::basic_membuffer<char_type>&, std::uint32_t, bool); \
