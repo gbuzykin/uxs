@@ -534,15 +534,15 @@ UXS_FORCE_INLINE unsigned fmt_dec_unsigned_len(Ty val) noexcept {
 }
 
 template<typename CharT>
-UXS_FORCE_INLINE void copy2(CharT* tgt, const char* src) {
+UXS_FORCE_INLINE void copy2(CharT* tgt, const char* src) noexcept {
     tgt[0] = src[0];
     tgt[1] = src[1];
 }
 
-UXS_FORCE_INLINE void copy2(char* tgt, const char* src) { std::memcpy(tgt, src, 2); }
+UXS_FORCE_INLINE void copy2(char* tgt, const char* src) noexcept { std::memcpy(tgt, src, 2); }
 
 template<unsigned N, typename Ty>
-UXS_FORCE_INLINE Ty divmod(Ty& v) {
+UXS_FORCE_INLINE Ty divmod(Ty& v) noexcept {
     const Ty mod = v % N;
     v /= N;
     return mod;
