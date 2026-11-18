@@ -30,11 +30,11 @@ enum class dtype {
 template<typename CharT, typename Alloc>
 class basic_value;
 
-class UXS_EXPORT_ALL_STUFF_FOR_GNUC bad_value_access : public std::runtime_error {
+class UXS_EXPORT bad_value_access : public std::runtime_error {
  public:
-    UXS_EXPORT explicit bad_value_access(const char* message);
-    UXS_EXPORT explicit bad_value_access(const std::string& message);
-    UXS_EXPORT const char* what() const noexcept override;
+    explicit bad_value_access(const char* message);
+    explicit bad_value_access(const std::string& message);
+    const char* what() const noexcept override;
 };
 
 //-----------------------------------------------------------------------------
@@ -130,13 +130,13 @@ class flexarray_t {
         return new_arr;
     }
 
-    UXS_EXPORT void assign(alloc_type& al, const_view_type view);
-    UXS_EXPORT void append(alloc_type& al, const_view_type view);
-    UXS_EXPORT void insert(alloc_type& al, std::size_t n_pos, const_view_type view);
+    void assign(alloc_type& al, const_view_type view);
+    void append(alloc_type& al, const_view_type view);
+    void insert(alloc_type& al, std::size_t n_pos, const_view_type view);
 
-    UXS_EXPORT void assign(alloc_type& al, std::size_t count, const Ty& v);
-    UXS_EXPORT void append(alloc_type& al, std::size_t count, const Ty& v);
-    UXS_EXPORT void insert(alloc_type& al, std::size_t n_pos, std::size_t count, const Ty& v);
+    void assign(alloc_type& al, std::size_t count, const Ty& v);
+    void append(alloc_type& al, std::size_t count, const Ty& v);
+    void insert(alloc_type& al, std::size_t n_pos, std::size_t count, const Ty& v);
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
     void assign(alloc_type& al, InputIt first, InputIt last) {
@@ -156,14 +156,14 @@ class flexarray_t {
     }
 
     Ty& push_back(alloc_type& al, Ty&& v);
-    UXS_EXPORT Ty& insert_item(alloc_type& al, std::size_t n_pos, Ty&& v);
+    Ty& insert_item(alloc_type& al, std::size_t n_pos, Ty&& v);
 
-    UXS_EXPORT void reserve(alloc_type& al, std::size_t count, reserve_mode mode);
-    UXS_EXPORT void resize(alloc_type& al, std::size_t count);
-    UXS_EXPORT void resize(alloc_type& al, std::size_t count, const Ty& v);
-    UXS_EXPORT Ty* erase(alloc_type& al, std::size_t n_pos, std::size_t count);
-    UXS_EXPORT void pop_back(alloc_type& al);
-    UXS_EXPORT void clear(alloc_type& al) noexcept;
+    void reserve(alloc_type& al, std::size_t count, reserve_mode mode);
+    void resize(alloc_type& al, std::size_t count);
+    void resize(alloc_type& al, std::size_t count, const Ty& v);
+    Ty* erase(alloc_type& al, std::size_t n_pos, std::size_t count);
+    void pop_back(alloc_type& al);
+    void clear(alloc_type& al) noexcept;
 
     void ref() noexcept {
         if (p_) { ++p_->ref_count; }
@@ -204,13 +204,11 @@ class flexarray_t {
 
     enum : unsigned { tail_zero = est::is_character<Ty>::value ? 1 : 0 };
 
-    UXS_EXPORT void construct(alloc_type& al, capacity_t capacity) {
-        p_ = capacity.v ? alloc_checked(al, capacity.v) : nullptr;
-    }
-    UXS_EXPORT void construct(alloc_type& al, flexarray_t other, std::size_t extra);
-    UXS_EXPORT void construct(alloc_type& al, const_view_type view);
-    UXS_EXPORT void construct(alloc_type& al, std::size_t count);
-    UXS_EXPORT void construct(alloc_type& al, std::size_t count, const Ty& v);
+    void construct(alloc_type& al, capacity_t capacity) { p_ = capacity.v ? alloc_checked(al, capacity.v) : nullptr; }
+    void construct(alloc_type& al, flexarray_t other, std::size_t extra);
+    void construct(alloc_type& al, const_view_type view);
+    void construct(alloc_type& al, std::size_t count);
+    void construct(alloc_type& al, std::size_t count, const Ty& v);
 
     template<typename InputIt, typename = std::enable_if_t<est::is_input_iterator<InputIt>::value>>
     void construct(alloc_type& al, InputIt first, InputIt last) {
@@ -311,8 +309,8 @@ class flexarray_t {
         return dst;
     }
 
-    UXS_EXPORT void grow(alloc_type& al, std::size_t extra);
-    UXS_EXPORT static void destruct(alloc_type& al, data_t* p) noexcept;
+    void grow(alloc_type& al, std::size_t extra);
+    static void destruct(alloc_type& al, data_t* p) noexcept;
 
     void reset(alloc_type& al, flexarray_t other) noexcept {
         unref(al);
@@ -334,7 +332,7 @@ class flexarray_t {
                tail_zero;
     }
 
-    UXS_NODISCARD UXS_EXPORT static data_t* alloc(alloc_type& al, std::size_t capacity);
+    UXS_NODISCARD static data_t* alloc(alloc_type& al, std::size_t capacity);
     UXS_NODISCARD static data_t* alloc_checked(alloc_type& al, std::size_t capacity) {
         if (capacity > max_size(al)) { report_too_much_to_allocate_error(); }
         return alloc(al, capacity);

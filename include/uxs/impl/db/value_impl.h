@@ -969,9 +969,8 @@ void detail::value_iterator_proxy<CharT, Alloc, Const>::create_index_string() co
 }  // namespace uxs
 
 #define UXS_DB_VALUE_INSTANTIATE_IMPLEMENTATION(char_type, alloc_type) \
-    template class uxs::db::detail::flexarray_t<char_type, alloc_type>; \
-    template class UXS_EXPORT_ALL_STUFF_FOR_GNUC \
-        uxs::db::detail::flexarray_t<uxs::db::basic_value<char_type, alloc_type>, alloc_type>; \
+    template class UXS_EXPORT uxs::db::detail::flexarray_t<char_type, alloc_type>; \
+    template class UXS_EXPORT uxs::db::detail::flexarray_t<uxs::db::basic_value<char_type, alloc_type>, alloc_type>; \
     template class uxs::db::detail::object_t<char_type, alloc_type>; \
     template class uxs::db::detail::object_node<char_type, alloc_type>; \
     template class uxs::db::detail::value_iterator_proxy<char_type, alloc_type, false>; \
