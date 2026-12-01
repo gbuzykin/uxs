@@ -18,7 +18,7 @@ class basic_byteseqdev : public iodevice {
     UXS_EXPORT basic_byteseqdev(basic_byteseqdev&& other) noexcept;
     UXS_EXPORT basic_byteseqdev& operator=(basic_byteseqdev&& other) noexcept;
 
-    const basic_byteseq<Alloc>* get() const noexcept { return seq_; }
+    const basic_byteseq<Alloc>* get() const noexcept { return seq_.get(); }
     UXS_EXPORT void clear() noexcept;
     UXS_EXPORT int read(void* data, std::size_t sz, std::size_t& n_read) override;
     UXS_EXPORT int write(const void* data, std::size_t sz, std::size_t& n_written) override;
@@ -29,8 +29,8 @@ class basic_byteseqdev : public iodevice {
     int flush() override { return 0; }
 
  private:
-    basic_byteseq<Alloc>* seq_;
-    typename basic_byteseq<Alloc>::chunk_t* chunk_ = nullptr;
+    raw_ptr<basic_byteseq<Alloc>> seq_;
+    typename basic_byteseq<Alloc>::chunk_ptr chunk_;
     std::size_t pos0_ = 0;
     std::size_t pos_ = 0;
 };

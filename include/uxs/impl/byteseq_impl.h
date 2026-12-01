@@ -19,7 +19,7 @@ void basic_byteseq<Alloc>::clear() noexcept {
     if (!head_) { return; }
     delete_chunks();
     size_ = 0;
-    dllist_make_cycle(head_);
+    dllist_make_cycle(head_.get());
     head_->endp = head_->data();
 }
 
@@ -33,16 +33,16 @@ std::uint32_t basic_byteseq<Alloc>::calc_crc32() const noexcept {
 }
 
 template<typename Alloc>
-basic_byteseq<Alloc>& basic_byteseq<Alloc>::assign(const basic_byteseq& other) {
-    return assign(other.size_, [&other](est::span<std::uint8_t> dst) {
+void basic_byteseq<Alloc>::assign(const basic_byteseq& other) {
+    assign(other.size_, [&other](est::span<std::uint8_t> dst) {
         other.copy_to_flat(dst);
         return dst.size();
     });
 }
 
 template<typename Alloc>
-basic_byteseq<Alloc>& basic_byteseq<Alloc>::assign(est::span<const std::uint8_t> v) {
-    return assign(v.size(), [v](est::span<std::uint8_t> dst) {
+void basic_byteseq<Alloc>::assign(est::span<const std::uint8_t> v) {
+    assign(v.size(), [v](est::span<std::uint8_t> dst) {
         std::memcpy(dst.data(), v.data(), dst.size());
         return dst.size();
     });
@@ -72,7 +72,7 @@ void basic_byteseq<Alloc>::resize(std::size_t count) {
         while (size_ - count > head_->size()) {
             chunk_t* prev = head_->prev;
             size_ -= head_->size();
-            dllist_remove(head_);
+            dllist_remove(head_.get());
             chunk_t::dealloc(*this, head_);
             head_ = prev;
         }
@@ -100,6 +100,7 @@ bool basic_byteseq<Alloc>::uncompress() {
 }
 
 #if UXS_USE_ZLIB != 0
+
 template<typename Alloc>
 basic_byteseq<Alloc> basic_byteseq<Alloc>::make_compressed(unsigned level) const {
     if (empty()) { return {}; }
@@ -112,12 +113,12 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_compressed(unsigned level) const
     ::deflateInit(&zstr, level > 0 ? static_cast<int>(level) : Z_DEFAULT_COMPRESSION);
 
     try {
-        const chunk_t* chunk = head_->next;
+        chunk_t* chunk = head_->next;
         zstr.next_in = chunk->data();
         zstr.next_out = seq.head_->data();
 
         while (true) {
-            if (zstr.next_in == chunk->endp && chunk != head_) {
+            if (zstr.next_in == chunk->endp && chunk != head_.get()) {
                 chunk = chunk->next;
                 zstr.next_in = chunk->data();
             }
@@ -125,9 +126,9 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_compressed(unsigned level) const
             zstr.avail_in = static_cast<uInt>(std::min<std::size_t>(chunk->endp - zstr.next_in, max_avail_count));
             zstr.avail_out = static_cast<uInt>(seq.head_->boundary - zstr.next_out);
 
-            const int ret = ::deflate(&zstr, zstr.avail_in ? Z_NO_FLUSH : Z_FINISH);
-            if (ret != Z_OK) {
-                if (::deflateEnd(&zstr) == Z_OK && ret == Z_STREAM_END) {
+            const int result = ::deflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
+            if (result != Z_OK) {
+                if (::deflateEnd(&zstr) == Z_OK && result == Z_STREAM_END) {
                     seq.head_->endp = zstr.next_out;
                     seq.size_ += seq.head_->size();
                     return seq;
@@ -160,12 +161,12 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_uncompressed() const {
     ::inflateInit(&zstr);
 
     try {
-        const chunk_t* chunk = head_->next;
+        chunk_t* chunk = head_->next;
         zstr.next_in = chunk->data();
         zstr.next_out = seq.head_->data();
 
         while (true) {
-            if (zstr.next_in == chunk->endp && chunk != head_) {
+            if (zstr.next_in == chunk->endp && chunk != head_.get()) {
                 chunk = chunk->next;
                 zstr.next_in = chunk->data();
             }
@@ -173,9 +174,9 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_uncompressed() const {
             zstr.avail_in = static_cast<uInt>(std::min<std::size_t>(chunk->endp - zstr.next_in, max_avail_count));
             zstr.avail_out = static_cast<uInt>(seq.head_->boundary - zstr.next_out);
 
-            const int ret = ::inflate(&zstr, zstr.avail_in ? Z_NO_FLUSH : Z_FINISH);
-            if (ret != Z_OK) {
-                if (::inflateEnd(&zstr) == Z_OK && ret == Z_STREAM_END) {
+            const int result = ::inflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
+            if (result != Z_OK) {
+                if (::inflateEnd(&zstr) == Z_OK && result == Z_STREAM_END) {
                     seq.head_->endp = zstr.next_out;
                     seq.size_ += seq.head_->size();
                     return seq;
@@ -189,12 +190,13 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_uncompressed() const {
             }
         }
     } catch (...) {
-        ::deflateEnd(&zstr);
+        ::inflateEnd(&zstr);
         throw;
     }
 
     return {};
 }
+
 #else   // UXS_USE_ZLIB != 0
 template<typename Alloc>
 basic_byteseq<Alloc> basic_byteseq<Alloc>::make_compressed(unsigned /*level*/) const {
@@ -214,9 +216,9 @@ void basic_byteseq<Alloc>::tidy() noexcept {
 
 template<typename Alloc>
 void basic_byteseq<Alloc>::delete_chunks() noexcept {
-    chunk_t* chunk = head_->next;
+    chunk_ptr chunk(head_->next);
     while (chunk != head_) {
-        chunk_t* next = chunk->next;
+        chunk_ptr next(chunk->next);
         chunk_t::dealloc(*this, chunk);
         chunk = next;
     }
@@ -234,20 +236,20 @@ void basic_byteseq<Alloc>::clear_and_reserve(std::size_t capacity) {
             head_ = nullptr;
             create_head(capacity);
         } else {  // reuse head buffer
-            dllist_make_cycle(head_);
+            dllist_make_cycle(head_.get());
             head_->endp = head_->data();
         }
-    } else if (capacity) {
+    } else if (capacity != 0) {
         create_head(capacity);
     }
 }
 
 template<typename Alloc>
-auto basic_byteseq<Alloc>::chunk_t::alloc(alloc_type& al, std::size_t capacity) -> chunk_t* {
+auto basic_byteseq<Alloc>::chunk_t::alloc(alloc_type& al, std::size_t capacity) -> chunk_ptr {
     const std::size_t alloc_sz = get_alloc_sz(capacity);
-    chunk_t* chunk = reinterpret_cast<chunk_t*>(alloc_traits::allocate(al, alloc_sz));
-    chunk->boundary = chunk->data() + alloc_sz * sizeof(typename alloc_traits::value_type) -
-                      offsetof(chunk_t, data_buf);
+    chunk_ptr chunk(reinterpret_cast<chunk_t*>(alloc_traits::allocate(al, alloc_sz)));
+    chunk->endp = chunk->data();
+    chunk->boundary = chunk->data() + get_actual_capacity(alloc_sz);
     assert(chunk->capacity() >= capacity && get_alloc_sz(chunk->capacity()) == alloc_sz);
     return chunk;
 }
@@ -256,24 +258,21 @@ template<typename Alloc>
 void basic_byteseq<Alloc>::create_head(std::size_t capacity) {
     if (capacity > chunk_t::max_size(*this)) { report_too_much_to_allocate_error(); }
     head_ = chunk_t::alloc(*this, capacity);
-    dllist_make_cycle(head_);
-    head_->endp = head_->data();
+    dllist_make_cycle(head_.get());
 }
 
 template<typename Alloc>
 void basic_byteseq<Alloc>::create_head_chunk() {
     head_ = chunk_t::alloc(*this, min_chunk_size);
-    dllist_make_cycle(head_);
-    head_->endp = head_->data();
+    dllist_make_cycle(head_.get());
 }
 
 template<typename Alloc>
 void basic_byteseq<Alloc>::create_next_chunk() {
     size_ += head_->avail();
     head_->endp = head_->boundary;
-    chunk_t* chunk = chunk_t::alloc(*this, std::max<std::size_t>(size_ >> 1, min_chunk_size));
-    dllist_insert_after(head_, chunk);
-    chunk->endp = chunk->data();
+    chunk_ptr chunk = chunk_t::alloc(*this, std::max<std::size_t>(size_ >> 1, min_chunk_size));
+    dllist_insert_after(head_.get(), chunk.get());
     head_ = chunk;
 }
 
