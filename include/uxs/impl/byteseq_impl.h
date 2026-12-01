@@ -16,7 +16,7 @@ namespace uxs {
 
 template<typename Alloc>
 void basic_byteseq<Alloc>::clear() noexcept {
-    if (!head_) { return; }
+    if (head_ == nullptr) { return; }
     delete_chunks();
     size_ = 0;
     dllist_make_cycle(head_);
@@ -60,7 +60,7 @@ void basic_byteseq<Alloc>::copy_to_flat(est::span<std::uint8_t> v) const {
 template<typename Alloc>
 void basic_byteseq<Alloc>::resize(std::size_t count) {
     if (count > size_) {
-        if (!head_) { create_head_chunk(); }
+        if (head_ == nullptr) { create_head_chunk(); }
         while (count - size_ > head_->avail()) {
             std::memset(head_->endp, 0, head_->avail());
             create_next_chunk();
@@ -125,7 +125,7 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_compressed(unsigned level) const
             zstr.avail_in = static_cast<uInt>(std::min<std::size_t>(chunk->endp - zstr.next_in, max_avail_count));
             zstr.avail_out = static_cast<uInt>(seq.head_->boundary - zstr.next_out);
 
-            const int ret = ::deflate(&zstr, zstr.avail_in ? Z_NO_FLUSH : Z_FINISH);
+            const int ret = ::deflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
             if (ret != Z_OK) {
                 if (::deflateEnd(&zstr) == Z_OK && ret == Z_STREAM_END) {
                     seq.head_->endp = zstr.next_out;
@@ -173,7 +173,7 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_uncompressed() const {
             zstr.avail_in = static_cast<uInt>(std::min<std::size_t>(chunk->endp - zstr.next_in, max_avail_count));
             zstr.avail_out = static_cast<uInt>(seq.head_->boundary - zstr.next_out);
 
-            const int ret = ::inflate(&zstr, zstr.avail_in ? Z_NO_FLUSH : Z_FINISH);
+            const int ret = ::inflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
             if (ret != Z_OK) {
                 if (::inflateEnd(&zstr) == Z_OK && ret == Z_STREAM_END) {
                     seq.head_->endp = zstr.next_out;
@@ -189,7 +189,7 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_uncompressed() const {
             }
         }
     } catch (...) {
-        ::deflateEnd(&zstr);
+        ::inflateEnd(&zstr);
         throw;
     }
 
@@ -224,7 +224,7 @@ void basic_byteseq<Alloc>::delete_chunks() noexcept {
 
 template<typename Alloc>
 void basic_byteseq<Alloc>::clear_and_reserve(std::size_t capacity) {
-    if (head_) {
+    if (head_ != nullptr) {
         delete_chunks();
         size_ = 0;
         // delete chunks excepts of the last
@@ -237,7 +237,7 @@ void basic_byteseq<Alloc>::clear_and_reserve(std::size_t capacity) {
             dllist_make_cycle(head_);
             head_->endp = head_->data();
         }
-    } else if (capacity) {
+    } else if (capacity != 0) {
         create_head(capacity);
     }
 }
@@ -246,8 +246,8 @@ template<typename Alloc>
 auto basic_byteseq<Alloc>::chunk_t::alloc(alloc_type& al, std::size_t capacity) -> chunk_t* {
     const std::size_t alloc_sz = get_alloc_sz(capacity);
     chunk_t* chunk = reinterpret_cast<chunk_t*>(alloc_traits::allocate(al, alloc_sz));
-    chunk->boundary = chunk->data() + alloc_sz * sizeof(typename alloc_traits::value_type) -
-                      offsetof(chunk_t, data_buf);
+    chunk->endp = chunk->data();
+    chunk->boundary = chunk->data() + get_actual_capacity(alloc_sz);
     assert(chunk->capacity() >= capacity && get_alloc_sz(chunk->capacity()) == alloc_sz);
     return chunk;
 }
@@ -257,14 +257,12 @@ void basic_byteseq<Alloc>::create_head(std::size_t capacity) {
     if (capacity > chunk_t::max_size(*this)) { report_too_much_to_allocate_error(); }
     head_ = chunk_t::alloc(*this, capacity);
     dllist_make_cycle(head_);
-    head_->endp = head_->data();
 }
 
 template<typename Alloc>
 void basic_byteseq<Alloc>::create_head_chunk() {
     head_ = chunk_t::alloc(*this, min_chunk_size);
     dllist_make_cycle(head_);
-    head_->endp = head_->data();
 }
 
 template<typename Alloc>
@@ -273,7 +271,6 @@ void basic_byteseq<Alloc>::create_next_chunk() {
     head_->endp = head_->boundary;
     chunk_t* chunk = chunk_t::alloc(*this, std::max<std::size_t>(size_ >> 1, min_chunk_size));
     dllist_insert_after(head_, chunk);
-    chunk->endp = chunk->data();
     head_ = chunk;
 }
 
