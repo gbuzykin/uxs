@@ -770,7 +770,7 @@ class object_node_handle
 
     template<typename CharT_ = CharT>
     void check_allocator_dispatch(const alloc_type& al, std::false_type /* always equal allocators */) const {
-        if (*static_cast<const super&>(*this) != al) { report_incompatible_allocators_error(); }
+        if (*static_cast<const super&>(*this) != al) { report_inconsistent_allocator_error(); }
     }
 
     object_node_handle(const alloc_type& al, node_t* node) noexcept : super(al), node_(node) {}
@@ -846,7 +846,7 @@ class object_node_chain : protected std::allocator_traits<Alloc>::template rebin
 
     template<typename CharT_ = CharT>
     void check_allocator_dispatch(const alloc_type& al, std::false_type /* always equal allocators */) const {
-        if (static_cast<const alloc_type&>(*this) != al) { report_incompatible_allocators_error(); }
+        if (static_cast<const alloc_type&>(*this) != al) { report_inconsistent_allocator_error(); }
     }
 };
 
