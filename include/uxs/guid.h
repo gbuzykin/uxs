@@ -137,8 +137,7 @@ struct to_string_impl<guid, CharT> {
         unsigned n = 0;
         UXS_CONSTEXPR_DATA std::uint8_t byte_pos[16] = {7, 5, 3, 1, 12, 10, 17, 15, 20, 22, 25, 27, 29, 31, 33, 35};
         for (const std::uint8_t b : val.data8) { detail::to_hex(b, &buf[byte_pos[n++]], digs); }
-        const auto fn = [&buf](StrTy& out) { out.append(buf.data(), buf.size()); };
-        opts.width > len ? append_adjusted(out, fn, len, opts) : fn(out);
+        append_adjusted(out, [&buf](StrTy& out) { out.append(buf.data(), buf.size()); }, len, opts);
     }
 };
 

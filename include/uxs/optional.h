@@ -366,8 +366,11 @@ struct formatter<est::optional<Ty>, CharT, std::enable_if_t<is_formattable<Ty, C
 
     template<typename FmtCtx>
     void format(FmtCtx& ctx, const est::optional<Ty>& val) const {
-        if (val) { return underlying_.format(ctx, *val); }
-        ctx.out() += string_literal<CharT, 'n', 'u', 'l', 'l', 'o', 'p', 't'>{}();
+        if (val) {
+            underlying_.format(ctx, *val);
+        } else {
+            ctx.out() += string_literal<CharT, 'n', 'u', 'l', 'l', 'o', 'p', 't'>{}();
+        }
     }
 };
 

@@ -295,24 +295,33 @@ struct numeric_prefix {
     }
 };
 
-template<typename CharT, typename PrintFn, typename... Args>
-void adjust_numeric(basic_membuffer<CharT>& out, PrintFn&& fn, unsigned len, numeric_prefix prefix, fmt_opts opts,
-                    Args&&... args) {
+template<typename StrTy, typename PrintFn, typename... Args>
+void adjust_numeric(StrTy& out, PrintFn&& fn, unsigned len, numeric_prefix prefix, fmt_opts opts, Args&&... args) {
+    if (len >= opts.width) {
+        fn(out, len, prefix, std::forward<Args>(args)...);
+        return;
+    }
     unsigned left = opts.width - len;
     unsigned right = left;
-    if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::left) {
-        left = 0;
-    } else if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::internal) {
-        left >>= 1, right -= left;
-    } else if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::right || !(opts.flags & fmt_flags::leading_zeroes)) {
-        right = 0;
-    } else {
-        prefix.print(std::back_inserter(out));
-        out.append(left, '0');
-        return fn(len - prefix.len, numeric_prefix{}, std::forward<Args>(args)...);
+    switch (opts.flags & fmt_flags::adjust_field) {
+        case fmt_flags::left: left = 0; break;
+        case fmt_flags::right: right = 0; break;
+        case fmt_flags::internal: {
+            left >>= 1;
+            right -= left;
+        } break;
+        default: {
+            if (!!(opts.flags & fmt_flags::leading_zeroes)) {
+                prefix.print(std::back_inserter(out));
+                out.append(left, '0');
+                fn(out, len - prefix.len, numeric_prefix{}, std::forward<Args>(args)...);
+                return;
+            }
+            right = 0;
+        } break;
     }
     out.append(left, opts.fill);
-    fn(len, prefix, std::forward<Args>(args)...);
+    fn(out, len, prefix, std::forward<Args>(args)...);
     out.append(right, opts.fill);
 }
 
@@ -333,13 +342,13 @@ inline unsigned calc_len_with_grouping(unsigned len, std::string_view grouping) 
     return len + ((n - 1) / grp);
 }
 
-template<typename CharT, typename Ty, typename PrintFn>
+template<typename Ty, typename PrintFn>
 struct print_functor {
-    basic_membuffer<CharT>& out;
     Ty val;
     PrintFn print_fn;
-    template<typename... Args>
-    UXS_FORCE_INLINE void operator()(unsigned len, numeric_prefix prefix, Args&&... args) const {
+    template<typename CharT, typename... Args>
+    UXS_FORCE_INLINE void operator()(basic_membuffer<CharT>& out, unsigned len, numeric_prefix prefix,
+                                     Args&&... args) const {
         if (out.avail() >= len || out.try_grow(len) >= len) {
             prefix.print(out.endp());
             print_fn(out.endp(), val, len, std::forward<Args>(args)...);
@@ -353,9 +362,9 @@ struct print_functor {
     }
 };
 
-template<typename CharT, typename Ty, typename PrintFn>
-print_functor<CharT, Ty, PrintFn> make_print_functor(basic_membuffer<CharT>& out, Ty val, PrintFn print_fn) {
-    return {out, val, std::move(print_fn)};
+template<typename Ty, typename PrintFn>
+print_functor<Ty, PrintFn> make_print_functor(Ty val, PrintFn print_fn) {
+    return {val, std::move(print_fn)};
 }
 
 // ---- binary
@@ -404,13 +413,14 @@ void fmt_bin(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
-            const auto fn = make_print_functor<CharT>(out, val, fmt_gen_bin_with_grouping<CharT, Ty>);
+            const auto fn = make_print_functor(val, fmt_gen_bin_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
+            adjust_numeric(out, fn, len, prefix, opts, grouping);
+            return;
         }
     }
-    const auto fn = make_print_functor<CharT>(out, val, fmt_gen_bin<CharT, Ty>);
-    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
+    const auto fn = make_print_functor(val, fmt_gen_bin<CharT, Ty>);
+    adjust_numeric(out, fn, len, prefix, opts);
 }
 
 // ---- octal
@@ -456,13 +466,14 @@ void fmt_oct(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
-            const auto fn = make_print_functor<CharT>(out, val, fmt_gen_oct_with_grouping<CharT, Ty>);
+            const auto fn = make_print_functor(val, fmt_gen_oct_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
+            adjust_numeric(out, fn, len, prefix, opts, grouping);
+            return;
         }
     }
-    const auto fn = make_print_functor<CharT>(out, val, fmt_gen_oct<CharT, Ty>);
-    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
+    const auto fn = make_print_functor(val, fmt_gen_oct<CharT, Ty>);
+    adjust_numeric(out, fn, len, prefix, opts);
 }
 
 // ---- hexadecimal
@@ -515,14 +526,14 @@ void fmt_hex(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
-            const auto fn = make_print_functor<CharT>(out, val, fmt_gen_hex_with_grouping<CharT, Ty>);
+            const auto fn = make_print_functor(val, fmt_gen_hex_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, uppercase, grouping) :
-                                      fn(len, prefix, uppercase, grouping);
+            adjust_numeric(out, fn, len, prefix, opts, uppercase, grouping);
+            return;
         }
     }
-    const auto fn = make_print_functor<CharT>(out, val, fmt_gen_hex<CharT, Ty>);
-    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, uppercase) : fn(len, prefix, uppercase);
+    const auto fn = make_print_functor(val, fmt_gen_hex<CharT, Ty>);
+    adjust_numeric(out, fn, len, prefix, opts, uppercase);
 }
 
 // ---- decimal
@@ -630,14 +641,14 @@ void fmt_dec(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
-            const auto fn = make_print_functor<CharT>(out, val, fmt_gen_dec_with_grouping<CharT, Ty>);
+            const auto fn = make_print_functor(val, fmt_gen_dec_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
+            adjust_numeric(out, fn, len, prefix, opts, grouping);
+            return;
         }
     }
-    const auto fn = make_print_functor<CharT>(
-        out, val, +[](CharT* p, Ty val, unsigned pos) { gen_digits(p, val, pos); });
-    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
+    const auto fn = make_print_functor(val, +[](CharT* p, Ty val, unsigned pos) { gen_digits(p, val, pos); });
+    adjust_numeric(out, fn, len, prefix, opts);
 }
 
 // ---- integer
@@ -675,10 +686,10 @@ template<typename CharT, typename Ty>
 void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts, locale_ref loc) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     switch (opts.flags & fmt_flags::base_field) {
-        case fmt_flags::bin: return fmt_bin(out, val, is_signed, opts, loc);
-        case fmt_flags::oct: return fmt_oct(out, val, is_signed, opts, loc);
-        case fmt_flags::hex: return fmt_hex(out, val, is_signed, opts, loc);
-        default: return fmt_dec(out, val, is_signed, opts, loc);
+        case fmt_flags::bin: fmt_bin(out, val, is_signed, opts, loc); break;
+        case fmt_flags::oct: fmt_oct(out, val, is_signed, opts, loc); break;
+        case fmt_flags::hex: fmt_hex(out, val, is_signed, opts, loc); break;
+        default: fmt_dec(out, val, is_signed, opts, loc); break;
     }
 }
 
@@ -687,24 +698,21 @@ void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt
 template<typename CharT>
 void fmt_boolean(basic_membuffer<CharT>& out, bool val, fmt_opts opts, locale_ref loc) {
     switch (opts.flags & fmt_flags::base_field) {
-        case fmt_flags::dec: return fmt_dec(out, static_cast<std::uint32_t>(val), false, opts, loc);
-        case fmt_flags::bin: return fmt_bin(out, static_cast<std::uint32_t>(val), false, opts, loc);
-        case fmt_flags::oct: return fmt_oct(out, static_cast<std::uint32_t>(val), false, opts, loc);
-        case fmt_flags::hex: return fmt_hex(out, static_cast<std::uint32_t>(val), false, opts, loc);
+        case fmt_flags::dec: fmt_dec(out, static_cast<std::uint32_t>(val), false, opts, loc); break;
+        case fmt_flags::bin: fmt_bin(out, static_cast<std::uint32_t>(val), false, opts, loc); break;
+        case fmt_flags::oct: fmt_oct(out, static_cast<std::uint32_t>(val), false, opts, loc); break;
+        case fmt_flags::hex: fmt_hex(out, static_cast<std::uint32_t>(val), false, opts, loc); break;
         default: {
             if (!!(opts.flags & fmt_flags::localize)) {
                 const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
                 const auto sval = val ? numpunct.truename() : numpunct.falsename();
-                const auto fn = [&sval](basic_membuffer<CharT>& out) { out += sval; };
-                return opts.width > sval.size() ? append_adjusted(out, fn, static_cast<unsigned>(sval.size()), opts) :
-                                                  fn(out);
+                append_adjusted(out, [&sval](basic_membuffer<CharT>& out) { out += sval; }, sval.size(), opts);
+            } else {
+                const bool uppercase = !!(opts.flags & fmt_flags::uppercase);
+                const auto sval = val ? default_numpunct<CharT>().truename(uppercase) :
+                                        default_numpunct<CharT>().falsename(uppercase);
+                append_adjusted(out, [&sval](basic_membuffer<CharT>& out) { out += sval; }, sval.size(), opts);
             }
-            const bool uppercase = !!(opts.flags & fmt_flags::uppercase);
-            const auto sval = val ? default_numpunct<CharT>().truename(uppercase) :
-                                    default_numpunct<CharT>().falsename(uppercase);
-            const auto fn = [&sval](basic_membuffer<CharT>& out) { out += sval; };
-            return opts.width > sval.size() ? append_adjusted(out, fn, static_cast<unsigned>(sval.size()), opts) :
-                                              fn(out);
         } break;
     }
 }
@@ -715,24 +723,26 @@ template<typename CharT>
 void fmt_character(basic_membuffer<CharT>& out, char32_t val, fmt_opts opts, locale_ref loc) {
     const std::uint32_t code = static_cast<std::uint32_t>(val);
     switch (opts.flags & fmt_flags::base_field) {
-        case fmt_flags::dec: return fmt_dec(out, code, false, opts, loc);
-        case fmt_flags::bin: return fmt_bin(out, code, false, opts, loc);
-        case fmt_flags::oct: return fmt_oct(out, code, false, opts, loc);
-        case fmt_flags::hex: return fmt_hex(out, code, false, opts, loc);
+        case fmt_flags::dec: fmt_dec(out, code, false, opts, loc); break;
+        case fmt_flags::bin: fmt_bin(out, code, false, opts, loc); break;
+        case fmt_flags::oct: fmt_oct(out, code, false, opts, loc); break;
+        case fmt_flags::hex: fmt_hex(out, code, false, opts, loc); break;
         default: {
             if (!(opts.flags & fmt_flags::debug_format)) {
+                const unsigned width = get_utf_printable_width(code);
                 const auto fn = [code](basic_membuffer<CharT>& out) {
                     utf_codec<CharT>{}.encode(code, std::back_inserter(out));
                 };
-                const unsigned width = get_utf_printable_width(code);
-                return opts.width > width ? append_adjusted(out, fn, width, opts) : fn(out);
+                append_adjusted(out, fn, width, opts);
+            } else if (opts.width == 0) {
+                append_escaped_string(out, &val, &val + 1, '\'');
+            } else {
+                std::array<CharT, 16> buf;
+                basic_membuffer<CharT> membuf(buf.data());
+                const std::size_t width = append_escaped_string(membuf, &val, &val + 1, '\'');
+                const auto fn = [&membuf](basic_membuffer<CharT>& out) { out.append(membuf.data(), membuf.size()); };
+                append_adjusted(out, fn, width, opts);
             }
-            if (opts.width == 0) { return (void)append_escaped_string(out, &val, &val + 1, '\''); }
-            std::array<CharT, 16> buf;
-            basic_membuffer<CharT> membuf(buf.data());
-            const std::size_t width = append_escaped_string(membuf, &val, &val + 1, '\'');
-            const auto fn = [&membuf](basic_membuffer<CharT>& out) { out.append(membuf.data(), membuf.size()); };
-            return opts.width > width ? append_adjusted(out, fn, static_cast<unsigned>(width), opts) : fn(out);
         } break;
     }
 }
@@ -984,12 +994,12 @@ void fp_dec_fmt_t::generate_integral_long(CharT* p, int len, int n_zeroes, unsig
 
 template<typename CharT, typename FpFmtTy>
 struct print_float_functor {
-    basic_membuffer<CharT>& out;
     const FpFmtTy& fp;
     bool uppercase;
     CharT dec_point;
     template<typename... Args>
-    UXS_FORCE_INLINE void operator()(unsigned len, numeric_prefix prefix, Args&&... args) const {
+    UXS_FORCE_INLINE void operator()(basic_membuffer<CharT>& out, unsigned len, numeric_prefix prefix,
+                                     Args&&... args) const {
         if (out.avail() >= len || out.try_grow(len) >= len) {
             if (prefix.len) { *out.endp() = prefix.chars[0]; }
             fp.generate(out.endp(), len, uppercase, dec_point, std::forward<Args>(args)...);
@@ -1059,12 +1069,12 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
         // Print infinity or NaN
         const auto sval = fp2.m == 0 ? default_numpunct<CharT>().infname(uppercase) :
                                        default_numpunct<CharT>().nanname(uppercase);
-        const unsigned len = static_cast<unsigned>(sval.size()) + prefix.len;
         const auto fn = [&sval, prefix](basic_membuffer<CharT>& out) {
             if (prefix.len) { out += prefix.chars[0]; }
             out += sval;
         };
-        return opts.width > len ? append_adjusted(out, fn, len, opts, true) : fn(out);
+        append_adjusted(out, fn, sval.size() + prefix.len, opts, true);
+        return;
     }
 
     if ((opts.flags & fmt_flags::base_field) == fmt_flags::hex) {
@@ -1072,12 +1082,12 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
         fp_hex_fmt_t fp(fp2, opts.prec, !!(opts.flags & fmt_flags::alternate));
         fp.format(bpm, exp_max >> 1);
 
-        print_float_functor<CharT, fp_hex_fmt_t> fn{out, fp, uppercase, default_numpunct<CharT>().decimal_point()};
-        const unsigned len = fp.get_len() + prefix.len;
+        print_float_functor<CharT, fp_hex_fmt_t> fn{fp, uppercase, default_numpunct<CharT>().decimal_point()};
         if (!!(opts.flags & fmt_flags::localize)) {
             fn.dec_point = std::use_facet<std::numpunct<CharT>>(*loc).decimal_point();
         }
-        return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
+        adjust_numeric(out, fn, fp.get_len() + prefix.len, prefix, opts);
+        return;
     }
 
     // Print decimal representation
@@ -1089,19 +1099,18 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
         fp.format(fp2, bpm, exp_max >> 1, fp_fmt);
     }
 
-    print_float_functor<CharT, fp_dec_fmt_t> fn{out, fp, uppercase, default_numpunct<CharT>().decimal_point()};
+    print_float_functor<CharT, fp_dec_fmt_t> fn{fp, uppercase, default_numpunct<CharT>().decimal_point()};
     if (!!(opts.flags & fmt_flags::localize)) {
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         fn.dec_point = numpunct.decimal_point();
         if (!grouping.grouping.empty()) {
             const unsigned len = fp.get_len_with_grouping(grouping.grouping) + prefix.len;
-            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
+            adjust_numeric(out, fn, len, prefix, opts, grouping);
+            return;
         }
     }
-
-    const unsigned len = fp.get_len() + prefix.len;
-    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
+    adjust_numeric(out, fn, fp.get_len() + prefix.len, prefix, opts);
 }
 
 }  // namespace sconv

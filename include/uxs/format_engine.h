@@ -238,8 +238,10 @@ struct parse_context_utils {
 
     template<typename InputIt, typename Ty>
     static UXS_CONSTEXPR InputIt parse_number(InputIt first, InputIt last, Ty& num) {
-        for (unsigned dig = 0; first != last && (dig = dig_v{}(*first)) < 10; ++first) {
-            Ty num0 = num;
+        for (; first != last; ++first) {
+            const unsigned dig = dig_v{}(*first);
+            if (dig >= 10) { break; }
+            const Ty num0 = num;
             num = 10 * num + dig;
             if (num < num0) { report_integer_out_of_range_error(); }
         }
@@ -253,12 +255,13 @@ struct parse_context_utils {
         if (it == ctx.end()) { return {it, false}; }
         if (*it == '}') {
             id = ctx.next_arg_id();
-        } else if ((id = dig_v{}(*it)) < 10) {
+        } else {
+            const unsigned dig = dig_v{}(*it);
+            if (dig >= 10) { return {it, false}; }
+            id = dig;
             it = parse_number(it + 1, ctx.end(), id);
             ctx.check_arg_id(id);
             if (it == ctx.end() || *it != '}') { return {it, false}; }
-        } else {
-            return {it, false};
         }
         ctx.get_dynamic_integral(id, param);
         return {it + 1, true};
@@ -267,9 +270,9 @@ struct parse_context_utils {
     template<typename ParseCtx, typename Ty>
     static UXS_CONSTEXPR std::pair<typename ParseCtx::iterator, bool> parse_integral_parameter(
         ParseCtx& ctx, typename ParseCtx::iterator it, Ty& param) {
-        unsigned dig = 0;
         if (it == ctx.end()) { return {it, false}; }
-        if ((dig = dig_v{}(*it)) < 10) {
+        const unsigned dig = dig_v{}(*it);
+        if (dig < 10) {
             param = static_cast<Ty>(dig);
             it = parse_number(it + 1, ctx.end(), param);
         } else if (*it == '{') {
@@ -499,12 +502,14 @@ UXS_CONSTEXPR void parse_format(ParseCtx& ctx, OnTextFn&& on_text_fn, OnArgFn&& 
         it0 = ++it;
         if (it != ctx.end() && *(it - 1) == '{' && *it != '{') {
             std::size_t arg_id = 0;
-            if ((arg_id = dig_v{}(*it)) < 10) {
+            const unsigned dig = dig_v{}(*it);
+            if (dig >= 10) {
+                arg_id = ctx.next_arg_id();
+            } else {
+                arg_id = dig;
                 it = ParseCtx::parse_number(it + 1, ctx.end(), arg_id);
                 ctx.check_arg_id(arg_id);
                 if (it == ctx.end()) { ParseCtx::report_syntax_error(); }
-            } else {
-                arg_id = ctx.next_arg_id();
             }
             ctx.advance_to(it);
             it = on_arg_fn(ctx, arg_id);
@@ -802,7 +807,7 @@ class basic_format_string {
  public:
     using char_type = CharT;
     template<typename StrLikeTy, typename = std::enable_if_t<is_normal_string_like<StrLikeTy, char_type>::value>>
-    UXS_CONSTEVAL basic_format_string(const StrLikeTy& fmt) noexcept : fmt_(fmt) {
+    UXS_CONSTEVAL basic_format_string(const StrLikeTy& fmt) : fmt_(fmt) {
 #if UXS_HAS_CONSTEVAL != 0
         using parse_context = compile_parse_context<char_type>;
         constexpr std::array<fmt::index_t, sizeof...(Args)> arg_types{fmt::arg_type_index<Args, char_type>::value...};
