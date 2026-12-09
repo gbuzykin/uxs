@@ -57,7 +57,7 @@ auto basic_oflatbuf<CharT, Alloc>::seek_impl(off_type off, seekdir dir) -> pos_t
     size_type pos = this->pos();
     switch (dir) {
         case seekdir::beg: {
-            pos = off > 0 ? static_cast<size_type>(off) : 0;
+            pos = off > 0 ? static_cast<size_type>(off) : size_type(0);
         } break;
         case seekdir::curr: {
             if (off == 0) { return pos; }

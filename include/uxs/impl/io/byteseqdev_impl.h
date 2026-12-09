@@ -116,15 +116,17 @@ std::int64_t basic_byteseqdev<Alloc>::seek(std::int64_t off, seekdir dir) {
 
     switch (dir) {
         case seekdir::beg: {
-            pos_ = off > 0 ? static_cast<std::size_t>(off) : 0;
+            pos_ = off > 0 ? static_cast<std::size_t>(off) : std::size_t(0);
         } break;
         case seekdir::curr: {
             if (off == 0) { return pos_; }
-            pos_ = static_cast<std::size_t>(off > 0 || static_cast<std::size_t>(-off) < pos_ ? pos_ + off : 0);
+            pos_ = off > 0 || -off < static_cast<std::int64_t>(pos_) ? static_cast<std::size_t>(pos_ + off) :
+                                                                       std::size_t(0);
         } break;
         case seekdir::end: {
-            pos_ = static_cast<std::size_t>(
-                off > 0 || static_cast<std::size_t>(-off) < seq_->size_ ? seq_->size_ + off : 0);
+            pos_ = off > 0 || -off < static_cast<std::int64_t>(seq_->size_) ?
+                       static_cast<std::size_t>(seq_->size_ + off) :
+                       std::size_t(0);
         } break;
     }
 

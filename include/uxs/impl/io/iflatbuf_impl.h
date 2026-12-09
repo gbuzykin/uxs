@@ -10,15 +10,26 @@ auto basic_iflatbuf<CharT>::seek_impl(off_type off, seekdir dir) -> pos_type {
     size_type pos = this->pos();
     switch (dir) {
         case seekdir::beg: {
-            pos = off > 0 ? (off < static_cast<off_type>(sz) ? off : static_cast<size_type>(sz)) : size_type(0);
+            if (off > 0) {
+                pos = off < static_cast<off_type>(sz) ? static_cast<size_type>(off) : sz;
+            } else {
+                pos = size_type(0);
+            }
         } break;
         case seekdir::curr: {
             if (off == 0) { return pos; }
-            pos = off > 0 ? (off < static_cast<off_type>(sz - pos) ? static_cast<size_type>(pos + off) : sz) :
-                            (-off < static_cast<off_type>(pos) ? static_cast<size_type>(pos + off) : size_type(0));
+            if (off > 0) {
+                pos = off < static_cast<off_type>(sz - pos) ? static_cast<size_type>(pos + off) : sz;
+            } else {
+                pos = -off < static_cast<off_type>(pos) ? static_cast<size_type>(pos + off) : size_type(0);
+            }
         } break;
         case seekdir::end: {
-            pos = off < 0 ? (-off < static_cast<off_type>(sz) ? static_cast<size_type>(sz + off) : size_type(0)) : sz;
+            if (off < 0) {
+                pos = -off < static_cast<off_type>(sz) ? static_cast<size_type>(sz + off) : size_type(0);
+            } else {
+                pos = sz;
+            }
         } break;
     }
     this->setpos(pos);

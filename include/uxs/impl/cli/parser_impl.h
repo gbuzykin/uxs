@@ -357,7 +357,7 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
         if (coloring == text_coloring::colored) { osb.write(color_normal); }
 
         const std::size_t width = std::min<std::size_t>(
-            max_margin, std::accumulate(values_.begin(), values_.end(), static_cast<std::size_t>(0),
+            max_margin, std::accumulate(values_.begin(), values_.end(), std::size_t(0),
                                         [](std::size_t w, decltype(*values_.cbegin()) val) {
                                             return std::max(w, val->get_label().size());
                                         }));
@@ -397,7 +397,7 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
 
         const std::size_t width = std::min<std::size_t>(
             max_margin,
-            std::accumulate(opts_str.begin(), opts_str.end(), static_cast<std::size_t>(0),
+            std::accumulate(opts_str.begin(), opts_str.end(), std::size_t(0),
                             [](std::size_t w, decltype(*opts_str.cbegin()) s) { return std::max(w, s.size()); }));
         auto opts_str_it = opts_str.begin();
         opts_->traverse_options([&osb, &opts_str_it, width, coloring](const basic_option_node<CharT>& node) {
@@ -434,7 +434,7 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
         if (coloring == text_coloring::colored) { osb.write(color_normal); }
 
         const std::size_t width = std::min<std::size_t>(
-            max_margin, std::accumulate(subcommands_.begin(), subcommands_.end(), static_cast<std::size_t>(0),
+            max_margin, std::accumulate(subcommands_.begin(), subcommands_.end(), std::size_t(0),
                                         [](std::size_t w, decltype(*subcommands_.cbegin()) item) {
                                             return std::max(w, item.first.size());
                                         }));
