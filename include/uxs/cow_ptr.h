@@ -12,10 +12,10 @@ template<typename Ty>
 class cow_ptr {
  private:
     struct object_body_t {
-        template<typename... Args>
-        object_body_t(Args&&... args) : obj(std::forward<Args>(args)...) {}
         std::atomic<std::size_t> ref_count{1};
         Ty obj;
+        template<typename... Args>
+        explicit object_body_t(Args&&... args) : obj(std::forward<Args>(args)...) {}
     };
 
  public:

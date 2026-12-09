@@ -543,9 +543,6 @@ struct writer_stack_item_t {
     using object_iterator = typename ValueTy::const_object_range::iterator;
     using string_view_type = std::basic_string_view<typename ValueTy::char_type>;
 
-    writer_stack_item_t(array_iterator first, array_iterator last) noexcept : is_object(false), arr{first, last} {}
-    writer_stack_item_t(object_iterator first, object_iterator last) noexcept : is_object(true), obj{first, last} {}
-
     bool empty() const noexcept { return is_object ? obj.first == obj.last : arr.first == arr.last; }
     typename ValueTy::key_type key() const noexcept { return obj.first->key(); }
     const ValueTy& get_and_advance() noexcept { return is_object ? (obj.first++)->value() : *arr.first++; }
@@ -566,6 +563,11 @@ struct writer_stack_item_t {
         array_range_t arr;
         object_range_t obj;
     };
+
+    explicit writer_stack_item_t(array_iterator first, array_iterator last) noexcept
+        : is_object(false), arr{first, last} {}
+    explicit writer_stack_item_t(object_iterator first, object_iterator last) noexcept
+        : is_object(true), obj{first, last} {}
 };
 
 template<typename OutCharT, typename CharT>

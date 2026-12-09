@@ -32,14 +32,14 @@ class dynarray_base : protected std::allocator_traits<Alloc>::template rebind_al
     };
 
     struct value_holder {
+        alloc_type& al;
+        alignas(std::alignment_of<Ty>::value) std::uint8_t data[sizeof(Ty)];
         template<typename... Args>
         explicit value_holder(alloc_type& al, Args&&... args) : al(al) {
             alloc_traits::construct(al, reinterpret_cast<Ty*>(&data), std::forward<Args>(args)...);
         }
         ~value_holder() { alloc_traits::destroy(al, reinterpret_cast<Ty*>(&data)); }
         Ty& val() { return *reinterpret_cast<Ty*>(&data); }
-        alloc_type& al;
-        alignas(std::alignment_of<Ty>::value) std::uint8_t data[sizeof(Ty)];
     };
 
  public:

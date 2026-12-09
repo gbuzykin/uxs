@@ -11,9 +11,8 @@ enum class sconv_errc { ok = 0, out_of_range, invalid, empty };
 
 template<typename CharT>
 struct from_chars_result {
-#if __cplusplus < 201703L
-    from_chars_result(const CharT* ptr, sconv_errc ec) noexcept : ptr(ptr), ec(ec) {}
-#endif  // __cplusplus < 201703L
+    const CharT* ptr;
+    sconv_errc ec;
     explicit UXS_CONSTEXPR operator bool() const noexcept { return ec == sconv_errc::ok; }
     friend UXS_CONSTEXPR bool operator==(const from_chars_result& lhs, const from_chars_result& rhs) noexcept {
         return lhs.ptr == rhs.ptr && lhs.ec == rhs.ec;
@@ -21,14 +20,11 @@ struct from_chars_result {
     friend UXS_CONSTEXPR bool operator!=(const from_chars_result& lhs, const from_chars_result& rhs) noexcept {
         return !(lhs == rhs);
     }
-    const CharT* ptr;
-    sconv_errc ec;
 };
 
 struct from_string_result {
-#if __cplusplus < 201703L
-    from_string_result(std::size_t count, sconv_errc ec) noexcept : count(count), ec(ec) {}
-#endif  // __cplusplus < 201703L
+    std::size_t count;
+    sconv_errc ec;
     explicit UXS_CONSTEXPR operator bool() const noexcept { return ec == sconv_errc::ok; }
     friend UXS_CONSTEXPR bool operator==(const from_string_result& lhs, const from_string_result& rhs) noexcept {
         return lhs.count == rhs.count && lhs.ec == rhs.ec;
@@ -36,8 +32,6 @@ struct from_string_result {
     friend UXS_CONSTEXPR bool operator!=(const from_string_result& lhs, const from_string_result& rhs) noexcept {
         return !(lhs == rhs);
     }
-    std::size_t count;
-    sconv_errc ec;
 };
 
 enum class fmt_flags : unsigned {
@@ -69,13 +63,17 @@ enum class fmt_flags : unsigned {
 UXS_IMPLEMENT_BITWISE_OPS_FOR_ENUM(fmt_flags);
 
 struct fmt_opts {
-    UXS_CONSTEXPR fmt_opts() noexcept = default;
-    explicit UXS_CONSTEXPR fmt_opts(fmt_flags fl, int p = -1, unsigned w = 0, int f = ' ') noexcept
-        : flags(fl), prec(p), width(w), fill(f) {}
     fmt_flags flags = fmt_flags::none;
     int prec = -1;
     unsigned width = 0;
     std::uint8_t fill = ' ';
+    UXS_CONSTEXPR fmt_opts() noexcept = default;
+    explicit UXS_CONSTEXPR fmt_opts(fmt_flags flags) noexcept : flags(flags) {}
+    explicit UXS_CONSTEXPR fmt_opts(fmt_flags flags, int prec) noexcept : flags(flags), prec(prec) {}
+    explicit UXS_CONSTEXPR fmt_opts(fmt_flags flags, int prec, unsigned width) noexcept
+        : flags(flags), prec(prec), width(width) {}
+    explicit UXS_CONSTEXPR fmt_opts(fmt_flags flags, int prec, unsigned width, int fill) noexcept
+        : flags(flags), prec(prec), width(width), fill(fill) {}
 };
 
 class locale_ref {
