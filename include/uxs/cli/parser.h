@@ -164,14 +164,10 @@ bool basic_option_node<CharT>::traverse_options(const EnumFn& fn) {
 
 template<typename CharT>
 struct parsing_result {
-#if __cplusplus < 201703L
-    parsing_result(parsing_status status, int argc_parsed, const basic_node<CharT>* node) noexcept
-        : status(status), argc_parsed(argc_parsed), node(node) {}
-#endif  // __cplusplus < 201703L
-    explicit operator bool() const { return status == parsing_status::ok; }
     parsing_status status;
     int argc_parsed;
     const basic_node<CharT>* node;
+    explicit operator bool() const { return status == parsing_status::ok; }
 };
 
 template<typename CharT>

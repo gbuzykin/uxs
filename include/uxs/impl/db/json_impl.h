@@ -375,9 +375,6 @@ struct writer_stack_item_t {
     using array_iterator = typename ValueTy::const_array_range::iterator;
     using object_iterator = typename ValueTy::const_object_range::iterator;
 
-    writer_stack_item_t(array_iterator first, array_iterator last) noexcept : is_object(false), arr{first, last} {}
-    writer_stack_item_t(object_iterator first, object_iterator last) noexcept : is_object(true), obj{first, last} {}
-
     struct array_range_t {
         array_iterator first;
         array_iterator last;
@@ -397,6 +394,11 @@ struct writer_stack_item_t {
         array_range_t arr;
         object_range_t obj;
     };
+
+    explicit writer_stack_item_t(array_iterator first, array_iterator last) noexcept
+        : is_object(false), arr{first, last} {}
+    explicit writer_stack_item_t(object_iterator first, object_iterator last) noexcept
+        : is_object(true), obj{first, last} {}
 };
 
 template<typename OutCharT, typename CharT>
@@ -436,8 +438,6 @@ struct value_visitor {
 
     StrTy& out;
     StackTy& stack;
-
-    value_visitor(StrTy& out, StackTy& stack) : out(out), stack(stack) {}
 
     template<typename Ty>
     bool operator()(null_tag_t, const Ty&) const {

@@ -82,7 +82,7 @@ struct chrono_specs {
 
 template<typename Duration, bool PrintZoneByDefault = false>
 struct local_time_format_t {
-    std::chrono::sys_time<Duration> time;
+    std::chrono::sys_time<Duration> time{};
     std::string tz_abbrev;
     std::chrono::seconds tz_offset{0};
 };

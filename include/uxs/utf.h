@@ -8,19 +8,13 @@ enum class utf_errc { wellformed = 0, invalid, empty };
 
 template<typename InputIt>
 struct from_utf_result {
-#if __cplusplus < 201703L
-    from_utf_result(InputIt iter, utf_errc ec) : iter(iter), ec(ec) {}
-#endif  // __cplusplus < 201703L
-    explicit UXS_CONSTEXPR operator bool() const noexcept { return ec == utf_errc::wellformed; }
     InputIt iter;
     utf_errc ec;
+    explicit UXS_CONSTEXPR operator bool() const noexcept { return ec == utf_errc::wellformed; }
 };
 
 template<typename OutputIt>
 struct to_utf_result {
-#if __cplusplus < 201703L
-    to_utf_result(OutputIt out, unsigned count) : out(out), count(count) {}
-#endif  // __cplusplus < 201703L
     OutputIt out;
     unsigned count;
 };
