@@ -89,9 +89,9 @@ class basic_option_node : public basic_node<CharT> {
     std::basic_string<CharT> make_text(text_briefness briefness) const;
 
     template<typename EnumFn>
-    bool traverse_options(EnumFn&& fn) const;
+    bool traverse_options(const EnumFn& fn) const;
     template<typename EnumFn>
-    bool traverse_options(EnumFn&& fn);
+    bool traverse_options(const EnumFn& fn);
 };
 
 template<typename CharT>
@@ -146,10 +146,10 @@ class basic_option : public basic_option_node<CharT> {
 
 template<typename CharT>
 template<typename EnumFn>
-bool basic_option_node<CharT>::traverse_options(EnumFn&& fn) const {
+bool basic_option_node<CharT>::traverse_options(const EnumFn& fn) const {
     if (this->get_type() == node_type::option_group) {
         for (const auto& opt : static_cast<const basic_option_group<CharT>&>(*this).get_children()) {
-            if (!std::as_const(*opt).traverse_options(std::forward<EnumFn>(fn))) { return false; }
+            if (!std::as_const(*opt).traverse_options(fn)) { return false; }
         }
     }
     return fn(*this);
@@ -157,7 +157,7 @@ bool basic_option_node<CharT>::traverse_options(EnumFn&& fn) const {
 
 template<typename CharT>
 template<typename EnumFn>
-bool basic_option_node<CharT>::traverse_options(EnumFn&& fn) {
+bool basic_option_node<CharT>::traverse_options(const EnumFn& fn) {
     return std::as_const(*this).traverse_options(
         [&fn](const basic_option_node<CharT>& opt) { return fn(const_cast<basic_option_node<CharT>&>(opt)); });
 }
@@ -213,7 +213,8 @@ class basic_command : public basic_node<CharT> {
     UXS_EXPORT std::basic_string<CharT> make_man_page(text_coloring coloring) const;
 
  private:
-    std::basic_string<CharT> name_, overview_;
+    std::basic_string<CharT> name_;
+    std::basic_string<CharT> overview_;
     std::vector<std::unique_ptr<basic_value<CharT>>> values_;
     std::unique_ptr<basic_option_group<CharT>> opts_;
     std::map<std::basic_string_view<CharT>, const basic_option<CharT>*> opt_map_;
@@ -229,7 +230,7 @@ const basic_command<CharT>* basic_node<CharT>::get_command() const noexcept {
     do {
         if (node->get_type() == node_type::command) { return static_cast<const basic_command<CharT>*>(node); }
         node = node->parent_;
-    } while (node);
+    } while (node != nullptr);
     return nullptr;
 }
 
@@ -283,7 +284,8 @@ class basic_value_wrapper {
     }
 
     friend basic_value_wrapper operator%(basic_value_wrapper val, std::basic_string_view<CharT> doc) {
-        return std::move(val %= doc);
+        val %= doc;
+        return val;
     }
 
     basic_value_wrapper multiple(bool v = true) {
@@ -327,7 +329,8 @@ class basic_option_node_wrapper {
     }
 
     friend basic_option_node_wrapper operator%(basic_option_node_wrapper opt, std::basic_string_view<CharT> doc) {
-        return std::move(opt %= doc);
+        opt %= doc;
+        return opt;
     }
 
     basic_option_node_wrapper& operator&=(basic_option_node_wrapper opt) {
@@ -359,11 +362,13 @@ class basic_option_node_wrapper {
     }
 
     friend basic_option_node_wrapper operator&(basic_option_node_wrapper lhs, basic_option_node_wrapper rhs) {
-        return std::move(lhs &= std::move(rhs));
+        lhs &= std::move(rhs);
+        return lhs;
     }
 
     friend basic_option_node_wrapper operator|(basic_option_node_wrapper lhs, basic_option_node_wrapper rhs) {
-        return std::move(lhs |= std::move(rhs));
+        lhs |= std::move(rhs);
+        return lhs;
     }
 
  private:
@@ -395,7 +400,8 @@ class basic_option_wrapper : public basic_option_node_wrapper<CharT> {
     }
 
     friend basic_option_wrapper operator%(basic_option_wrapper opt, std::basic_string_view<CharT> doc) {
-        return std::move(opt %= doc);
+        opt %= doc;
+        return opt;
     }
 
     template<typename Func>
@@ -419,7 +425,8 @@ class basic_option_wrapper : public basic_option_node_wrapper<CharT> {
     }
 
     friend basic_option_wrapper operator&(basic_option_wrapper opt, basic_value_wrapper<CharT> val) {
-        return std::move(opt &= std::move(val));
+        opt &= std::move(val);
+        return opt;
     }
 };
 
@@ -452,7 +459,8 @@ class basic_command_wrapper {
     }
 
     friend basic_command_wrapper operator%(basic_command_wrapper cmd, std::basic_string_view<CharT> doc) {
-        return std::move(cmd %= doc);
+        cmd %= doc;
+        return cmd;
     }
 
     template<typename Func>
@@ -492,19 +500,23 @@ class basic_command_wrapper {
     }
 
     friend basic_command_wrapper operator<<(basic_command_wrapper cmd, basic_overview_wrapper<CharT> overview) {
-        return std::move(cmd <<= overview);
+        cmd <<= overview;
+        return cmd;
     }
 
     friend basic_command_wrapper operator<<(basic_command_wrapper cmd, basic_value_wrapper<CharT> val) {
-        return std::move(cmd <<= std::move(val));
+        cmd <<= std::move(val);
+        return cmd;
     }
 
     friend basic_command_wrapper operator<<(basic_command_wrapper cmd, basic_option_node_wrapper<CharT> opt) {
-        return std::move(cmd <<= std::move(opt));
+        cmd <<= std::move(opt);
+        return cmd;
     }
 
     friend basic_command_wrapper operator<<(basic_command_wrapper cmd, basic_command_wrapper subcmd) {
-        return std::move(cmd <<= std::move(subcmd));
+        cmd <<= std::move(subcmd);
+        return cmd;
     }
 
  private:
@@ -518,6 +530,13 @@ inline basic_option_wrapper<char> option(std::initializer_list<std::string_view>
 }
 inline basic_option_wrapper<char> required(std::initializer_list<std::string_view> keys) {
     return basic_option_wrapper<char>(keys);
+}
+
+inline basic_value_wrapper<char> value(std::string name, std::string_view& s) {
+    return basic_value_wrapper<char>(std::move(name), [&s](std::string_view arg) {
+        s = arg;
+        return true;
+    });
 }
 
 inline basic_value_wrapper<char> value(std::string name, std::string& s) {
@@ -535,6 +554,15 @@ basic_value_wrapper<char> value(std::string name, Ty& v) {
 template<typename Ty, typename ConvFn>
 basic_value_wrapper<char> value(std::string name, Ty& v, ConvFn&& fn) {
     return basic_value_wrapper<char>(std::move(name), [&v, &fn](std::string_view arg) { return fn(arg, v); });
+}
+
+inline basic_value_wrapper<char> values(std::string name, std::vector<std::string_view>& vec) {
+    return basic_value_wrapper<char>(std::move(name),
+                                     [&vec](std::string_view arg) {
+                                         vec.emplace_back(arg);
+                                         return true;
+                                     })
+        .multiple();
 }
 
 inline basic_value_wrapper<char> values(std::string name, std::vector<std::string>& vec) {
@@ -583,6 +611,13 @@ inline basic_option_wrapper<wchar_t> required(std::initializer_list<std::wstring
     return basic_option_wrapper<wchar_t>(keys);
 }
 
+inline basic_value_wrapper<wchar_t> value(std::wstring name, std::wstring_view& s) {
+    return basic_value_wrapper<wchar_t>(std::move(name), [&s](std::wstring_view arg) {
+        s = arg;
+        return true;
+    });
+}
+
 inline basic_value_wrapper<wchar_t> value(std::wstring name, std::wstring& s) {
     return basic_value_wrapper<wchar_t>(std::move(name), [&s](std::wstring_view arg) {
         s = std::wstring(arg);
@@ -599,6 +634,15 @@ basic_value_wrapper<wchar_t> value(std::wstring name, Ty& v) {
 template<typename Ty, typename ConvFn>
 basic_value_wrapper<wchar_t> value(std::wstring name, Ty& v, ConvFn&& fn) {
     return basic_value_wrapper<wchar_t>(std::move(name), [&v, &fn](std::wstring_view arg) { return fn(arg, v); });
+}
+
+inline basic_value_wrapper<wchar_t> values(std::wstring name, std::vector<std::wstring_view>& vec) {
+    return basic_value_wrapper<wchar_t>(std::move(name),
+                                        [&vec](std::wstring_view arg) {
+                                            vec.emplace_back(arg);
+                                            return true;
+                                        })
+        .multiple();
 }
 
 inline basic_value_wrapper<wchar_t> values(std::wstring name, std::vector<std::wstring>& vec) {
