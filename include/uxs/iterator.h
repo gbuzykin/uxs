@@ -161,7 +161,7 @@ template<typename Iter, typename = std::enable_if_t<is_random_access_iterator<It
 UXS_CONSTEXPR iterator_range<Iter> make_subrange(const std::pair<Iter, Iter>& p, std::size_t offset,
                                                  std::size_t count = dynamic_extent) {
     std::size_t sz = static_cast<std::size_t>(p.second - p.first);
-    if (offset > sz) { offset = sz; }
+    if (offset > sz) { offset = sz; }  // NOLINT(readability-use-std-min-max)
     return {p.first + offset, p.first + (count < sz - offset ? offset + count : sz)};
 }
 
@@ -169,7 +169,7 @@ template<typename Range>
 UXS_CONSTEXPR auto make_subrange(Range&& r, std::size_t offset, std::size_t count = dynamic_extent)
     -> std::enable_if_t<is_random_access_iterator<decltype(std::end(r))>::value, iterator_range<decltype(std::end(r))>> {
     const std::size_t sz = static_cast<std::size_t>(std::end(r) - std::begin(r));
-    if (offset > sz) { offset = sz; }
+    if (offset > sz) { offset = sz; }  // NOLINT(readability-use-std-min-max)
     return {std::begin(r) + offset, std::begin(r) + (count < sz - offset ? offset + count : sz)};
 }
 
@@ -187,6 +187,10 @@ UXS_CONSTEXPR bool operator!=(const iterator_range<IterL>& lhs, const iterator_r
 
 template<typename Iter, typename ValTy, typename Tag, typename RefTy, typename PtrTy, typename DiffTy = std::ptrdiff_t>
 class input_iterator_facade {
+ private:
+    input_iterator_facade() noexcept = default;
+    friend Iter;
+
  public:
     using iterator_category = Tag;
     using value_type = ValTy;
@@ -425,46 +429,46 @@ class array_iterator
 #endif  // UXS_ITERATOR_DEBUG_LEVEL != 0
 
     void increment() noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(begin_ <= ptr_ && ptr_ < end_);
         ++ptr_;
     }
 
     void decrement() noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(begin_ < ptr_ && ptr_ <= end_);
         --ptr_;
     }
 
     void advance(difference_type j) noexcept {
-        assert(j == 0 || ptr_);
+        assert(j == 0 || ptr_ != nullptr);
         uxs_iterator_assert(j >= 0 ? begin_ <= ptr_ && end_ - ptr_ >= j : ptr_ - begin_ >= -j && ptr_ <= end_);
         ptr_ += j;
     }
 
     reference dereference() const noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(begin_ <= ptr_ && ptr_ < end_);
         return *ptr_;
     }
 
     template<bool ConstOther>
     bool is_equal_to(const array_iterator<Traits, ConstOther>& other) const noexcept {
-        assert((!ptr_ && !other.ptr_) || (ptr_ && other.ptr_));
+        assert((ptr_ == nullptr && other.ptr_ == nullptr) || (ptr_ != nullptr && other.ptr_ != nullptr));
         uxs_iterator_assert(begin_ == other.begin_ && end_ == other.end_);
         return ptr_ == other.ptr_;
     }
 
     template<bool ConstOther>
     bool is_less_than(const array_iterator<Traits, ConstOther>& other) const noexcept {
-        assert((!ptr_ && !other.ptr_) || (ptr_ && other.ptr_));
+        assert((ptr_ == nullptr && other.ptr_ == nullptr) || (ptr_ != nullptr && other.ptr_ != nullptr));
         uxs_iterator_assert(begin_ == other.begin_ && end_ == other.end_);
         return ptr_ < other.ptr_;
     }
 
     template<bool ConstOther>
     difference_type distance_to(const array_iterator<Traits, ConstOther>& other) const noexcept {
-        assert((!ptr_ && !other.ptr_) || (ptr_ && other.ptr_));
+        assert((ptr_ == nullptr && other.ptr_ == nullptr) || (ptr_ != nullptr && other.ptr_ != nullptr));
         uxs_iterator_assert(begin_ == other.begin_ && end_ == other.end_);
         return other.ptr_ - ptr_;
     }
@@ -511,26 +515,26 @@ class list_iterator
     }
 
     void increment() noexcept {
-        assert(node_);
+        assert(node_ != nullptr);
         uxs_iterator_assert(node_ != Traits::get_head(node_));
         node_ = Traits::get_next(node_);
     }
 
     void decrement() noexcept {
-        assert(node_);
+        assert(node_ != nullptr);
         uxs_iterator_assert(node_ != Traits::get_front(Traits::get_head(node_)));
         node_ = Traits::get_prev(node_);
     }
 
     template<bool ConstOther>
     bool is_equal_to(const list_iterator<Traits, ConstOther>& other) const noexcept {
-        assert((!node_ && !other.node_) || (node_ && other.node_));
-        uxs_iterator_assert(!node_ || Traits::get_head(node_) == Traits::get_head(other.node_));
+        assert((node_ == nullptr && other.node_ == nullptr) || (node_ != nullptr && other.node_ != nullptr));
+        uxs_iterator_assert(node_ == nullptr || Traits::get_head(node_) == Traits::get_head(other.node_));
         return node_ == other.node_;
     }
 
     reference dereference() const noexcept {
-        assert(node_);
+        assert(node_ != nullptr);
         uxs_iterator_assert(node_ != Traits::get_head(node_));
         return Traits::get_value(node_);
     }

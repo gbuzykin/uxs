@@ -52,7 +52,7 @@ bibuf& operator>>(bibuf& is, std::basic_string<CharT, Traits, Alloc>& s) {
             return 0;
         }
     });
-    if (eptr) { std::rethrow_exception(eptr); }
+    if (eptr != nullptr) { std::rethrow_exception(eptr); }
 #else   // resize_and_overwrite
     s.resize(static_cast<std::size_t>(sz));
     is.read_with_endian(est::as_span(reinterpret_cast<std::uint8_t*>(&s[0]), s.size() * sizeof(CharT)), sizeof(CharT));

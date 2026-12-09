@@ -83,11 +83,11 @@ class basic_string_view {
         return begin_[pos];
     }
     const_reference front() const {
-        assert(size_);
+        assert(size_ != 0);
         return begin_[0];
     }
     const_reference back() const {
-        assert(size_);
+        assert(size_ != 0);
         return *(begin_ + size_ - 1);
     }
     const_pointer data() const noexcept { return begin_; }

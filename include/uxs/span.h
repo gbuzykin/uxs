@@ -61,16 +61,16 @@ class span {
         return begin_[pos];
     }
     UXS_CONSTEXPR reference front() const {
-        assert(size_);
+        assert(size_ != 0);
         return begin_[0];
     }
     UXS_CONSTEXPR reference back() const {
-        assert(size_);
+        assert(size_ != 0);
         return *(begin_ + size_ - 1);
     }
 
     UXS_CONSTEXPR span subspan(size_type offset, size_type count = dynamic_extent) const {
-        if (offset > size_) { offset = size_; }
+        if (offset > size_) { offset = size_; }  // NOLINT(readability-use-std-min-max)
         return span(begin_ + offset, count < size_ - offset ? count : size_ - offset);
     }
 

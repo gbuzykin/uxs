@@ -17,19 +17,19 @@ UXS_IMPLEMENT_VARIANT_TYPE(double, convert_from, convert_to);
 detail::variant_vtable_t* variant::vtables_[static_cast<unsigned>(variant_id::max_type_id)] = {};
 
 variant::variant(variant_id_t type, const variant& other) : vtable_(get_vtable(type)) {
-    if (!vtable_) { return; }
+    if (vtable_ == nullptr) { return; }
     if (vtable_ == other.vtable_) {
         vtable_->construct_copy(&data_, &other.data_);
     } else {
         void* tgt = vtable_->construct_default(&data_);
-        if (!other.vtable_) { return; }
-        assert(vtable_ && other.vtable_);
+        if (other.vtable_ == nullptr) { return; }
+        assert(vtable_ != nullptr && other.vtable_ != nullptr);
         try {
             if (vtable_->type > other.vtable_->type) {
-                if (vtable_->convert_from) {
+                if (vtable_->convert_from != nullptr) {
                     vtable_->convert_from(other.vtable_->type, tgt, other.vtable_->get_value_const_ptr(&other.data_));
                 }
-            } else if (other.vtable_->convert_to) {
+            } else if (other.vtable_->convert_to != nullptr) {
                 other.vtable_->convert_to(vtable_->type, tgt, other.vtable_->get_value_const_ptr(&other.data_));
             }
         } catch (...) {
@@ -42,16 +42,16 @@ variant::variant(variant_id_t type, const variant& other) : vtable_(get_vtable(t
 variant& variant::operator=(const variant& other) {
     if (&other == this) { return *this; }
     if (vtable_ == other.vtable_) {
-        if (vtable_) { vtable_->assign_copy(&data_, &other.data_); }
+        if (vtable_ != nullptr) { vtable_->assign_copy(&data_, &other.data_); }
     } else {
-        if (!vtable_) {
-            assert(other.vtable_);
+        if (vtable_ == nullptr) {
+            assert(other.vtable_ != nullptr);
             other.vtable_->construct_copy(&data_, &other.data_);
-        } else if (!other.vtable_) {
-            assert(vtable_);
+        } else if (other.vtable_ == nullptr) {
+            assert(vtable_ != nullptr);
             vtable_->destroy(&data_);
         } else {
-            assert(vtable_ && other.vtable_);
+            assert(vtable_ != nullptr && other.vtable_ != nullptr);
             detail::variant_storage_t tmp;
             other.vtable_->construct_copy(&tmp, &other.data_);
             vtable_->destroy(&data_);
@@ -66,10 +66,10 @@ variant& variant::operator=(const variant& other) {
 variant& variant::operator=(variant&& other) noexcept {
     if (&other == this) { return *this; }
     if (vtable_ == other.vtable_) {
-        if (vtable_) { vtable_->assign_move(&data_, &other.data_); }
+        if (vtable_ != nullptr) { vtable_->assign_move(&data_, &other.data_); }
     } else {
-        if (vtable_) { vtable_->destroy(&data_); }
-        if (other.vtable_) { other.vtable_->construct_move(&data_, &other.data_); }
+        if (vtable_ != nullptr) { vtable_->destroy(&data_); }
+        if (other.vtable_ != nullptr) { other.vtable_->construct_move(&data_, &other.data_); }
         vtable_ = other.vtable_;
     }
     return *this;
@@ -78,23 +78,23 @@ variant& variant::operator=(variant&& other) noexcept {
 bool variant::convert(variant_id_t type) {
     auto* tgt_vtable = get_vtable(type);
     if (vtable_ == tgt_vtable) { return true; }
-    if (!tgt_vtable) {
-        if (vtable_) { vtable_->destroy(&data_); }
+    if (tgt_vtable == nullptr) {
+        if (vtable_ != nullptr) { vtable_->destroy(&data_); }
     } else {
-        if (!vtable_) {
+        if (vtable_ == nullptr) {
             tgt_vtable->construct_default(&data_);
         } else {
-            assert(vtable_ && tgt_vtable);
+            assert(vtable_ != nullptr && tgt_vtable != nullptr);
             detail::variant_storage_t tmp;
             void* tgt = tgt_vtable->construct_default(&tmp);
             const auto destroy_guard = make_raii_caller(tgt_vtable->destroy, &tmp);
             if (vtable_->type > tgt_vtable->type) {
-                if (!vtable_->convert_to ||
+                if (vtable_->convert_to == nullptr ||
                     !vtable_->convert_to(tgt_vtable->type, tgt, vtable_->get_value_const_ptr(&data_))) {
                     return false;
                 }
             } else {
-                if (!tgt_vtable->convert_from ||
+                if (tgt_vtable->convert_from == nullptr ||
                     !tgt_vtable->convert_from(vtable_->type, tgt, vtable_->get_value_const_ptr(&data_))) {
                     return false;
                 }
@@ -108,19 +108,19 @@ bool variant::convert(variant_id_t type) {
 }
 
 bool variant::is_equal_to(const variant& other) const {
-    if (vtable_ == other.vtable_) { return !vtable_ || vtable_->is_equal(&data_, &other.data_); }
-    if (!vtable_ || !other.vtable_) { return false; }
-    assert(vtable_ && other.vtable_);
+    if (vtable_ == other.vtable_) { return vtable_ == nullptr || vtable_->is_equal(&data_, &other.data_); }
+    if (vtable_ == nullptr || other.vtable_ == nullptr) { return false; }
+    assert(vtable_ != nullptr && other.vtable_ != nullptr);
     detail::variant_storage_t tmp;
-    // Two variant are compared as values of type with greater identifier
+    // Two variants are compared as values of type with greater identifier
     if (vtable_->type > other.vtable_->type) {
-        if (vtable_->convert_from) {
+        if (vtable_->convert_from != nullptr) {
             void* tgt = vtable_->construct_default(&tmp);
             const auto destroy_guard = make_raii_caller(vtable_->destroy, &tmp);
             return vtable_->convert_from(other.vtable_->type, tgt, other.vtable_->get_value_const_ptr(&other.data_)) &&
                    vtable_->is_equal(&tmp, &data_);
         }
-    } else if (other.vtable_->convert_from) {
+    } else if (other.vtable_->convert_from != nullptr) {
         void* tgt = other.vtable_->construct_default(&tmp);
         const auto destroy_guard = make_raii_caller(other.vtable_->destroy, &tmp);
         return other.vtable_->convert_from(vtable_->type, tgt, vtable_->get_value_const_ptr(&data_)) &&
@@ -136,15 +136,14 @@ bibuf& operator>>(bibuf& is, variant& v) {
     auto* tgt_vtable = variant::get_vtable(type);
     if (v.vtable_ != tgt_vtable) {
         v.reset();
-        if (tgt_vtable) { tgt_vtable->construct_default(&v.data_); }
+        if (tgt_vtable != nullptr) { tgt_vtable->construct_default(&v.data_); }
         v.vtable_ = tgt_vtable;
     }
-    if (v.vtable_) { v.vtable_->deserialize(is, &v.data_); }
+    if (v.vtable_ != nullptr) { v.vtable_->deserialize(is, &v.data_); }
     return is;
 }
-
 biobuf& operator<<(biobuf& os, const variant& v) {
-    if (!v.vtable_) { return os << variant_id::invalid; }
+    if (v.vtable_ == nullptr) { return os << variant_id::invalid; }
     os << v.vtable_->type;
     v.vtable_->serialize(os, &v.data_);
     return os;

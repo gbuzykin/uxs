@@ -2,6 +2,7 @@
 
 #include "uxs/io/byteseqdev.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace uxs {
@@ -31,7 +32,7 @@ basic_byteseqdev<Alloc>& basic_byteseqdev<Alloc>::operator=(basic_byteseqdev&& o
 
 template<typename Alloc>
 void basic_byteseqdev<Alloc>::clear() noexcept {
-    if (!seq_ || !!(this->caps() & iodevcaps::rdonly)) { return; }
+    if (seq_ == nullptr || !!(this->caps() & iodevcaps::rdonly)) { return; }
     seq_->clear();
     chunk_ = seq_->head_;
     pos0_ = 0;
@@ -41,11 +42,11 @@ void basic_byteseqdev<Alloc>::clear() noexcept {
 template<typename Alloc>
 int basic_byteseqdev<Alloc>::read(void* data, std::size_t sz, std::size_t& n_read) {
     const std::size_t sz0 = sz;
-    while (sz) {
+    while (sz != 0) {
         std::size_t mapped_sz = 0;
         void* p = basic_byteseqdev::map(mapped_sz, false);
-        if (!p || !mapped_sz) { break; }
-        if (sz < mapped_sz) { mapped_sz = sz; }
+        if (p == nullptr || mapped_sz == 0) { break; }
+        mapped_sz = std::min(sz, mapped_sz);
         std::memcpy(data, p, mapped_sz);
         basic_byteseqdev::advance(mapped_sz);
         data = static_cast<std::uint8_t*>(data) + mapped_sz;
@@ -58,11 +59,11 @@ int basic_byteseqdev<Alloc>::read(void* data, std::size_t sz, std::size_t& n_rea
 template<typename Alloc>
 int basic_byteseqdev<Alloc>::write(const void* data, std::size_t sz, std::size_t& n_written) {
     const std::size_t sz0 = sz;
-    while (sz) {
+    while (sz != 0) {
         std::size_t mapped_sz = 0;
         void* p = basic_byteseqdev::map(mapped_sz, true);
-        if (!p || !mapped_sz) { return -1; }
-        if (sz < mapped_sz) { mapped_sz = sz; }
+        if (p == nullptr || mapped_sz == 0) { return -1; }
+        mapped_sz = std::min(sz, mapped_sz);
         std::memcpy(p, data, mapped_sz);
         basic_byteseqdev::advance(mapped_sz);
         data = static_cast<const std::uint8_t*>(data) + mapped_sz;
@@ -74,17 +75,17 @@ int basic_byteseqdev<Alloc>::write(const void* data, std::size_t sz, std::size_t
 
 template<typename Alloc>
 void* basic_byteseqdev<Alloc>::map(std::size_t& sz, bool wr) {
-    if (!seq_ || (wr && !!(this->caps() & iodevcaps::rdonly))) { return nullptr; }
+    if (seq_ == nullptr || (wr && !!(this->caps() & iodevcaps::rdonly))) { return nullptr; }
     const std::size_t chunk_pos = pos_ - pos0_;
     if (!wr || chunk_ != seq_->head_) {
-        sz = chunk_ ? chunk_->size() - chunk_pos : 0;
-        return chunk_ ? chunk_->data() + chunk_pos : nullptr;
+        sz = chunk_ != nullptr ? chunk_->size() - chunk_pos : 0;
+        return chunk_ != nullptr ? chunk_->data() + chunk_pos : nullptr;
     }
-    if (chunk_ && chunk_pos < chunk_->capacity()) {
+    if (chunk_ != nullptr && chunk_pos < chunk_->capacity()) {
         sz = chunk_->capacity() - chunk_pos;
         return chunk_->data() + chunk_pos;
     }
-    if (!chunk_) {
+    if (chunk_ == nullptr) {
         seq_->create_head_chunk();
     } else {
         const std::size_t delta = chunk_->capacity();
@@ -98,8 +99,8 @@ void* basic_byteseqdev<Alloc>::map(std::size_t& sz, bool wr) {
 
 template<typename Alloc>
 void basic_byteseqdev<Alloc>::advance(std::size_t n) {
-    if (!seq_ || !n) { return; }
-    assert(chunk_ && seq_->head_);
+    if (seq_ == nullptr || n == 0) { return; }
+    assert(chunk_ != nullptr && seq_->head_ != nullptr);
     pos_ += n;
     const std::size_t chunk_pos = pos_ - pos0_;
     if (pos_ > seq_->size_) {
@@ -115,7 +116,7 @@ void basic_byteseqdev<Alloc>::advance(std::size_t n) {
 
 template<typename Alloc>
 std::int64_t basic_byteseqdev<Alloc>::seek(std::int64_t off, seekdir dir) {
-    if (!seq_) { return -1; }
+    if (seq_ == nullptr) { return -1; }
 
     switch (dir) {
         case seekdir::beg: {
@@ -159,7 +160,7 @@ std::int64_t basic_byteseqdev<Alloc>::seek(std::int64_t off, seekdir dir) {
 
 template<typename Alloc>
 int basic_byteseqdev<Alloc>::truncate() {
-    if (!seq_ || !!(this->caps() & iodevcaps::rdonly)) { return -1; }
+    if (seq_ == nullptr || !!(this->caps() & iodevcaps::rdonly)) { return -1; }
     seq_->resize(pos_);
     return 0;
 }

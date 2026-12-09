@@ -44,12 +44,12 @@ class cow_ptr {
     explicit operator bool() const noexcept { return ptr_ != nullptr; }
 
     void detach() {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         if (ptr_->ref_count > 1) { reset(::new object_body_t(ptr_->obj)); }
     }
 
     const Ty& operator*() const noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         return ptr_->obj;
     }
 
@@ -65,12 +65,12 @@ class cow_ptr {
     object_body_t* ptr_;
 
     object_body_t* ref() const noexcept {
-        if (ptr_) { ++ptr_->ref_count; }
+        if (ptr_ != nullptr) { ++ptr_->ref_count; }
         return ptr_;
     }
 
     void reset(object_body_t* ptr) noexcept {
-        if (ptr_ && --ptr_->ref_count == 0) { delete ptr_; }
+        if (ptr_ != nullptr && --ptr_->ref_count == 0) { delete ptr_; }
         ptr_ = ptr;
     }
 };

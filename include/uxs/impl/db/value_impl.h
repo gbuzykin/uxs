@@ -14,7 +14,7 @@ namespace detail {
 
 template<typename Ty, typename Alloc>
 auto flexarray_t<Ty, Alloc>::alloc(alloc_type& al, std::size_t capacity) -> data_t* {
-    assert(capacity);
+    assert(capacity != 0);
     const std::size_t alloc_sz = get_alloc_sz(capacity);
     data_t* p = reinterpret_cast<data_t*>(alloc_traits::allocate(al, alloc_sz));
     ::new (&p->ref_count) std::atomic<std::size_t>{1};
@@ -28,7 +28,7 @@ template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::grow(alloc_type& al, std::size_t extra) {
     static_assert(std::is_nothrow_move_constructible<Ty>::value, "Ty must not be nothrow move constructible");
     static_assert(std::is_nothrow_copy_constructible<Ty>::value, "Ty must not be nothrow copy constructible");
-    assert(p_);
+    assert(p_ != nullptr);
     std::size_t delta_sz = std::max(extra, p_->size() >> 1);
     const std::size_t max_avail = max_size(al) - p_->size();
     if (delta_sz > max_avail) {
@@ -51,35 +51,35 @@ void flexarray_t<Ty, Alloc>::destruct(alloc_type& al, data_t* p) noexcept {
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::construct(alloc_type& al, flexarray_t other, std::size_t extra) {
-    if (!other.size() && !extra) { return; }
+    if (other.size() == 0 && extra == 0) { return; }
     p_ = alloc(al, other.p_->size() + extra);
     p_->endp = construct_items_copy(p_->data(), other.p_->size(), other.p_->data());
 }
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::construct(alloc_type& al, const_view_type view) {
-    if (!view.size()) { return; }
+    if (view.size() == 0) { return; }
     p_ = alloc_checked(al, view.size());
     p_->endp = construct_items_copy(p_->data(), view.size(), view.data());
 }
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::construct(alloc_type& al, std::size_t count) {
-    if (!count) { return; }
+    if (count == 0) { return; }
     p_ = alloc_checked(al, count);
     p_->endp = construct_items_fill(p_->data(), count, default_value<Ty>{}(al));
 }
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::construct(alloc_type& al, std::size_t count, const Ty& v) {
-    if (!count) { return; }
+    if (count == 0) { return; }
     p_ = alloc_checked(al, count);
     p_->endp = construct_items_fill(p_->data(), count, v);
 }
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::assign(alloc_type& al, const_view_type view) {
-    if (p_ && p_->ref_count == 1 && view.size() <= p_->capacity()) {
+    if (p_ != nullptr && p_->ref_count == 1 && view.size() <= p_->capacity()) {
         assign_no_realloc(view.size(), view.begin());
     } else {
         reset(al, make(al, view));
@@ -98,7 +98,7 @@ void flexarray_t<Ty, Alloc>::insert(alloc_type& al, std::size_t n_pos, const_vie
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::assign(alloc_type& al, std::size_t count, const Ty& v) {
-    if (p_ && p_->ref_count == 1 && count <= p_->capacity()) {
+    if (p_ != nullptr && p_->ref_count == 1 && count <= p_->capacity()) {
         Ty* dst = std::fill_n(p_->data(), std::min(count, p_->size()), v);
         if (count > p_->size()) {
             p_->endp = construct_items_fill(dst, count - p_->size(), v);
@@ -112,20 +112,20 @@ void flexarray_t<Ty, Alloc>::assign(alloc_type& al, std::size_t count, const Ty&
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::append(alloc_type& al, std::size_t count, const Ty& v) {
-    if (!count) { return; }
+    if (count == 0) { return; }
     reserve(al, count, reserve_mode::extra);
     p_->endp = construct_items_fill(p_->endp, count, v);
 }
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::insert(alloc_type& al, std::size_t n_pos, std::size_t count, const Ty& v) {
-    if (!count) { return; }
+    if (count == 0) { return; }
     reserve(al, count, reserve_mode::extra);
     const std::size_t tail = n_pos < p_->size() ? p_->size() - n_pos : 0;
     const std::size_t mid = count > tail ? tail : count;
     Ty* endp0 = p_->endp;
     p_->endp = construct_items_fill(endp0, count - mid, v);
-    if (!mid) { return; }
+    if (mid == 0) { return; }
     p_->endp = construct_items_copy(p_->endp, mid, std::make_move_iterator(endp0 - mid));
     std::move_backward(p_->data() + n_pos, endp0 - mid, endp0);
     std::fill_n(p_->data() + n_pos, mid, v);
@@ -133,7 +133,7 @@ void flexarray_t<Ty, Alloc>::insert(alloc_type& al, std::size_t n_pos, std::size
 
 template<typename Ty, typename Alloc>
 Ty& flexarray_t<Ty, Alloc>::insert_item(alloc_type& al, std::size_t n_pos, Ty&& v) {
-    if (!p_ || p_->ref_count > 1 || p_->endp == p_->boundary) { reserve(al, 1, reserve_mode::extra); }
+    if (p_ == nullptr || p_->ref_count > 1 || p_->endp == p_->boundary) { reserve(al, 1, reserve_mode::extra); }
     Ty* pos = p_->endp;
     if (n_pos >= p_->size()) {
         ::new (pos) Ty(std::move(v));
@@ -150,8 +150,8 @@ Ty& flexarray_t<Ty, Alloc>::insert_item(alloc_type& al, std::size_t n_pos, Ty&& 
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::reserve(alloc_type& al, std::size_t count, reserve_mode mode) {
-    if (!p_) {
-        if (!count) { return; }
+    if (p_ == nullptr) {
+        if (count == 0) { return; }
         p_ = alloc_checked(al, count);
         put_tail_zero(p_->endp);
     } else {
@@ -171,7 +171,7 @@ void flexarray_t<Ty, Alloc>::reserve(alloc_type& al, std::size_t count, reserve_
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::resize(alloc_type& al, std::size_t count) {
     reserve(al, count, reserve_mode::absolute);
-    if (!p_) { return; }
+    if (p_ == nullptr) { return; }
     if (count > p_->size()) {
         p_->endp = construct_items_fill(p_->endp, count - p_->size(), default_value<Ty>{}(al));
     } else {
@@ -182,7 +182,7 @@ void flexarray_t<Ty, Alloc>::resize(alloc_type& al, std::size_t count) {
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::resize(alloc_type& al, std::size_t count, const Ty& v) {
     reserve(al, count, reserve_mode::absolute);
-    if (!p_) { return; }
+    if (p_ == nullptr) { return; }
     if (count > p_->size()) {
         p_->endp = construct_items_fill(p_->endp, count - p_->size(), v);
     } else {
@@ -197,7 +197,7 @@ Ty* flexarray_t<Ty, Alloc>::erase(alloc_type& al, std::size_t n_pos, std::size_t
     Ty* pos = p_->data() + n_pos;
     count = std::min(count, size() - n_pos);
     if (p_->ref_count == 1) {
-        if (!count) { return pos; }
+        if (count == 0) { return pos; }
         std::move(pos + count, p_->endp, pos);
         p_->endp = destruct_items(p_->endp - count, p_->endp);
         return pos;
@@ -212,7 +212,7 @@ Ty* flexarray_t<Ty, Alloc>::erase(alloc_type& al, std::size_t n_pos, std::size_t
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::pop_back(alloc_type& al) {
-    assert(size());
+    assert(size() != 0);
     if (p_->ref_count == 1) {
         --p_->endp;
         p_->endp->~Ty();
@@ -227,7 +227,7 @@ void flexarray_t<Ty, Alloc>::pop_back(alloc_type& al) {
 
 template<typename Ty, typename Alloc>
 void flexarray_t<Ty, Alloc>::clear(alloc_type& al) noexcept {
-    if (!p_) { return; }
+    if (p_ == nullptr) { return; }
     if (p_->ref_count == 1) {
         p_->endp = destruct_items(p_->data(), p_->endp);
     } else {
@@ -262,7 +262,7 @@ void object_node<CharT, Alloc>::destroy_nodes(alloc_type& al, list_links_t* head
 
 template<typename CharT, typename Alloc>
 auto object_t<CharT, Alloc>::alloc(alloc_type& al, std::size_t bucket_count) -> data_t* {
-    assert(bucket_count);
+    assert(bucket_count != 0);
     const std::size_t alloc_sz = get_alloc_sz(bucket_count);
     data_t* p = reinterpret_cast<data_t*>(alloc_traits::allocate(al, alloc_sz));
     ::new (&p->ref_count) std::atomic<std::size_t>{1};
@@ -283,7 +283,7 @@ void object_t<CharT, Alloc>::rehash(alloc_type& al, std::size_t extra) {
     constexpr std::size_t min_bucket_count = 4;
     object_t new_obj;
     new_obj.p_ = alloc(al, std::max(size() + delta_count, min_bucket_count));
-    if (size()) {
+    if (size() != 0) {
         dllist_insert_before(new_obj.cend(), cbegin(), cend()->prev);
         for (list_links_t* links = new_obj.cbegin(); links != new_obj.cend(); links = links->next) {
             node_t& node = *node_t::from_links(links);
@@ -370,7 +370,7 @@ void object_t<CharT, Alloc>::append_node(node_t& node, hash_position_t pos) noex
 template<typename CharT, typename Alloc>
 list_links_t** object_t<CharT, Alloc>::find_hash_position(key_type key, std::size_t hash_code) const noexcept {
     list_links_t** p_bucket_next = &p_->hashtbl()[hash_code % p_->bucket_count];
-    while (*p_bucket_next) {
+    while (*p_bucket_next != nullptr) {
         node_t& node = *node_t::from_links(*p_bucket_next);
         if (node.hash_code_ == hash_code && node.key() == key) { return p_bucket_next; }
         p_bucket_next = &node.bucket_next_;
@@ -388,7 +388,7 @@ template<typename CharT, typename Alloc>
 list_links_t* object_t<CharT, Alloc>::cfind(key_type key) const noexcept {
     const std::size_t hash_code = hasher_t{}(key);
     list_links_t* bucket_next = p_->hashtbl()[hash_code % p_->bucket_count];
-    while (bucket_next) {
+    while (bucket_next != nullptr) {
         const node_t& node = *node_t::from_links(bucket_next);
         if (node.hash_code_ == hash_code && node.key() == key) { return bucket_next; }
         bucket_next = node.bucket_next_;
@@ -401,7 +401,7 @@ std::size_t object_t<CharT, Alloc>::count(key_type key) const noexcept {
     std::size_t count = 0;
     const std::size_t hash_code = hasher_t{}(key);
     list_links_t* bucket_next = p_->hashtbl()[hash_code % p_->bucket_count];
-    while (bucket_next) {
+    while (bucket_next != nullptr) {
         const node_t& node = *node_t::from_links(bucket_next);
         if (node.hash_code_ == hash_code && node.key() == key) { ++count; }
         bucket_next = node.bucket_next_;
@@ -463,7 +463,7 @@ std::size_t object_t<CharT, Alloc>::extract_impl(alloc_type& al, key_type key, C
     const std::size_t hash_code = hasher_t{}(key);
     if (p_->ref_count == 1) {
         list_links_t** p_bucket_next = &p_->hashtbl()[hash_code % p_->bucket_count];
-        while (*p_bucket_next) {
+        while (*p_bucket_next != nullptr) {
             node_t& node = *node_t::from_links(*p_bucket_next);
             if (node.hash_code_ == hash_code && node.key() == key) {
                 dllist_remove(&node.links_);
@@ -471,7 +471,7 @@ std::size_t object_t<CharT, Alloc>::extract_impl(alloc_type& al, key_type key, C
                 --p_->size;
                 collect_fn(node);
                 ++count;
-            } else if (!count) {
+            } else if (count == 0) {
                 p_bucket_next = &node.bucket_next_;
             } else {
                 break;
@@ -538,7 +538,7 @@ template<typename CharT, typename Alloc>
 void object_t<CharT, Alloc>::extract_all(alloc_type& al, node_chain& chain) {
     chain.check_allocator(al);
     if (p_->ref_count == 1) {
-        if (!size()) { return; }
+        if (size() == 0) { return; }
         chain.append(cbegin(), cend(), size());
         p_->clear();
     } else {

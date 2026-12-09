@@ -43,7 +43,7 @@ struct guid {
                        std::uint8_t b8) noexcept
         : layout{l, {w1, w2}, {b1, b2, b3, b4, b5, b6, b7, b8}} {}
 
-    UXS_CONSTEXPR bool valid() const noexcept { return data64[0] || data64[1]; }
+    UXS_CONSTEXPR bool valid() const noexcept { return data64[0] != 0 || data64[1] != 0; }
 
     friend UXS_CONSTEXPR bool operator==(guid lhs, guid rhs) noexcept {
         return lhs.data64[0] == rhs.data64[0] && lhs.data64[1] == rhs.data64[1];

@@ -20,14 +20,11 @@ class spin_mutex {
 };
 
 struct random_generator {
-    std::mt19937 generator;
+    std::default_random_engine generator;
     std::uniform_int_distribution<std::uint64_t> distribution;
 
-    random_generator() : distribution(0, std::numeric_limits<std::uint64_t>::max()) {
-        std::random_device r;
-        std::seed_seq seed{r(), r(), r(), r(), r()};
-        generator.seed(seed);
-    }
+    explicit random_generator(std::seed_seq& seed)
+        : generator(seed), distribution(0, std::numeric_limits<std::uint64_t>::max()) {}
 
     std::uint64_t operator()() { return distribution(generator); }
 
@@ -41,7 +38,9 @@ struct random_generator {
         if (!is_initialized) {
             static_assert(std::is_trivially_destructible<random_generator>::value,
                           "random_generator must be trivially destructible");
-            ::new (&v) random_generator;
+            std::random_device r;
+            std::seed_seq seed{r(), r(), r(), r(), r()};
+            ::new (&v) random_generator(seed);
             is_initialized = true;
         }
 

@@ -85,21 +85,23 @@ class flexarray_t {
     using alloc_type = typename std::allocator_traits<Alloc>::template rebind_alloc<std::uintptr_t>;
     using alloc_traits = std::allocator_traits<alloc_type>;
 
-    std::size_t size() const noexcept { return p_ ? p_->size() : 0; }
-    const_view_type cview() const noexcept { return p_ ? const_view_type(p_->data(), p_->size()) : get_empty_view(); }
+    std::size_t size() const noexcept { return p_ != nullptr ? p_->size() : 0; }
+    const_view_type cview() const noexcept {
+        return p_ != nullptr ? const_view_type(p_->data(), p_->size()) : get_empty_view();
+    }
 
     template<typename Ty_ = Ty, typename = std::enable_if_t<est::is_character<Ty_>::value>>
     const Ty_* c_str() const noexcept {
-        return p_ ? p_->data() : get_empty_view().data();
+        return p_ != nullptr ? p_->data() : get_empty_view().data();
     }
 
     const Ty* cbegin() const noexcept {
-        assert(p_);
+        assert(p_ != nullptr);
         return p_->data();
     }
 
     const Ty* cend() const noexcept {
-        assert(p_);
+        assert(p_ != nullptr);
         return p_->endp;
     }
 
@@ -116,7 +118,7 @@ class flexarray_t {
     }
 
     view_type view(alloc_type& al) {
-        if (!p_) { return view_type(); }
+        if (p_ == nullptr) { return view_type(); }
         detach(al);
         return view_type(p_->data(), p_->size());
     }
@@ -166,22 +168,22 @@ class flexarray_t {
     void clear(alloc_type& al) noexcept;
 
     void ref() noexcept {
-        if (p_) { ++p_->ref_count; }
+        if (p_ != nullptr) { ++p_->ref_count; }
     }
 
     void unref(alloc_type& al) noexcept {
-        if (p_ && --p_->ref_count == 0) { destruct(al, p_); }
+        if (p_ != nullptr && --p_->ref_count == 0) { destruct(al, p_); }
     }
 
     void detach(alloc_type& al) {
-        if (!p_ || p_->ref_count == 1) { return; }
+        if (p_ == nullptr || p_->ref_count == 1) { return; }
         reset(al, make(al, *this, 0));
     }
 
     template<typename FillFn, typename Ty_ = Ty>
     void assign(alloc_type& al, std::enable_if_t<std::is_integral<Ty_>::value, count_for_overwrite_t> max_count,
                 FillFn&& fn) {
-        if (p_ && p_->ref_count == 1 && max_count.v <= p_->capacity()) {
+        if (p_ != nullptr && p_->ref_count == 1 && max_count.v <= p_->capacity()) {
             p_->endp = p_->data();
             const auto finish_guard = make_raii_caller(+[](data_t* p) { put_tail_zero(p->endp); }, p_);
             p_->endp += fn(est::as_span(p_->data(), max_count.v));
@@ -193,7 +195,7 @@ class flexarray_t {
     template<typename FillFn, typename Ty_ = Ty>
     void append(alloc_type& al, std::enable_if_t<std::is_integral<Ty_>::value, count_for_overwrite_t> max_count,
                 FillFn&& fn) {
-        if (!max_count.v) { return; }
+        if (max_count.v == 0) { return; }
         reserve(al, max_count.v, reserve_mode::extra);
         const auto finish_guard = make_raii_caller(+[](data_t* p) { put_tail_zero(p->endp); }, p_);
         p_->endp += fn(est::as_span(p_->endp, max_count.v));
@@ -204,7 +206,9 @@ class flexarray_t {
 
     enum : unsigned { tail_zero = est::is_character<Ty>::value ? 1 : 0 };
 
-    void construct(alloc_type& al, capacity_t capacity) { p_ = capacity.v ? alloc_checked(al, capacity.v) : nullptr; }
+    void construct(alloc_type& al, capacity_t capacity) {
+        p_ = capacity.v != 0 ? alloc_checked(al, capacity.v) : nullptr;
+    }
     void construct(alloc_type& al, flexarray_t other, std::size_t extra);
     void construct(alloc_type& al, const_view_type view);
     void construct(alloc_type& al, std::size_t count);
@@ -219,7 +223,7 @@ class flexarray_t {
     template<typename FillFn, typename Ty_ = Ty>
     void construct(alloc_type& al, std::enable_if_t<std::is_integral<Ty_>::value, count_for_overwrite_t> max_count,
                    FillFn&& fn) {
-        if (!max_count.v) { return; }
+        if (max_count.v == 0) { return; }
         p_ = alloc_checked(al, max_count.v);
         try {
             p_->endp += fn(est::as_span(p_->data(), max_count.v));
@@ -346,7 +350,7 @@ class flexarray_t {
 
 template<typename Ty, typename Alloc>
 Ty& flexarray_t<Ty, Alloc>::push_back(alloc_type& al, Ty&& v) {
-    if (!p_ || p_->ref_count > 1 || p_->endp == p_->boundary) { reserve(al, 1, reserve_mode::extra); }
+    if (p_ == nullptr || p_->ref_count > 1 || p_->endp == p_->boundary) { reserve(al, 1, reserve_mode::extra); }
     Ty* item = p_->endp;
     ::new (item) Ty(std::move(v));
     ++p_->endp;
@@ -397,7 +401,7 @@ template<typename InputIt>
 void flexarray_t<Ty, Alloc>::assign_dispatch(alloc_type& al, InputIt first, InputIt last,
                                              std::true_type /* random access iterator */) {
     const std::size_t count = static_cast<std::size_t>(last - first);
-    if (p_ && p_->ref_count == 1 && count <= p_->capacity()) {
+    if (p_ != nullptr && p_->ref_count == 1 && count <= p_->capacity()) {
         assign_no_realloc(count, first);
     } else {
         reset(al, make(al, first, last));
@@ -408,7 +412,7 @@ template<typename Ty, typename Alloc>
 template<typename InputIt>
 void flexarray_t<Ty, Alloc>::assign_dispatch(alloc_type& al, InputIt first, InputIt last,
                                              std::false_type /* random access iterator */) {
-    if (p_ && p_->ref_count == 1) {
+    if (p_ != nullptr && p_->ref_count == 1) {
         Ty* dst = p_->data();
         for (; dst != p_->endp && first != last; (void)++first, ++dst) { *dst = *first; }
         if (dst == p_->endp) {
@@ -459,7 +463,7 @@ void flexarray_t<Ty, Alloc>::insert_dispatch(alloc_type& al, std::size_t n_pos, 
     const std::size_t mid = count > tail ? tail : count;
     Ty* endp0 = p_->endp;
     p_->endp = construct_items_copy(endp0, count - mid, first + mid);
-    if (!mid) { return; }
+    if (mid == 0) { return; }
     p_->endp = construct_items_copy(p_->endp, mid, std::make_move_iterator(endp0 - mid));
     std::move_backward(p_->data() + n_pos, endp0 - mid, endp0);
     std::copy_n(first, mid, p_->data() + n_pos);
@@ -692,7 +696,7 @@ class object_node_handle
           node_(node_t::construct(get_allocator(), max_key_length, std::forward<FillFn>(fill_key_fn), std::move(v))) {}
 
     ~object_node_handle() {
-        if (node_) { node_t::destroy(get_allocator(), node_); }
+        if (node_ != nullptr) { node_t::destroy(get_allocator(), node_); }
     }
 
     object_node_handle(object_node_handle&& other) noexcept
@@ -702,7 +706,7 @@ class object_node_handle
 
     object_node_handle& operator=(object_node_handle&& other) noexcept {
         if (&other == this) { return *this; }
-        if (node_) { node_t::destroy(get_allocator(), node_); }
+        if (node_ != nullptr) { node_t::destroy(get_allocator(), node_); }
         optional_alloc_type::operator=(std::move(static_cast<optional_alloc_type&>(other)));
         node_ = other.node_;
         other.node_ = nullptr;
@@ -712,7 +716,7 @@ class object_node_handle
     explicit operator bool() const noexcept { return node_; }
 
     void set_key(key_type key) {
-        assert(node_);
+        assert(node_ != nullptr);
         if (node_->set_key(key)) { return; }
         node_t* node = node_t::construct(get_allocator(), key, std::move(node_->value()));
         node_t::destroy(get_allocator(), node_);
@@ -721,7 +725,7 @@ class object_node_handle
 
     template<typename FillFn>
     void set_key(size_type max_key_length, FillFn&& fill_key_fn) {
-        assert(node_);
+        assert(node_ != nullptr);
         if (node_->set_key(max_key_length, std::forward<FillFn>(fill_key_fn))) { return; }
         node_t* node = node_t::construct(get_allocator(), max_key_length, std::forward<FillFn>(fill_key_fn),
                                          std::move(node_->value()));
@@ -730,12 +734,12 @@ class object_node_handle
     }
 
     const node_t& operator*() const noexcept {
-        assert(node_);
+        assert(node_ != nullptr);
         return *node_;
     }
 
     node_t& operator*() noexcept {
-        assert(node_);
+        assert(node_ != nullptr);
         return *node_;
     }
 
@@ -749,11 +753,11 @@ class object_node_handle
     node_t* node_ = nullptr;
 
     object_node_handle(const alloc_type& al, node_t* node) noexcept : optional_alloc_type(al), node_(node) {
-        assert(node_);
+        assert(node_ != nullptr);
     }
 
     node_t& release(const alloc_type& al) && {
-        assert(node_);
+        assert(node_ != nullptr);
         check_allocator(al);
         node_t* node = node_;
         node_ = nullptr;
@@ -805,7 +809,7 @@ class object_node_chain : protected std::allocator_traits<Alloc>::template rebin
 
     object_node_chain(object_node_chain&& other) noexcept
         : alloc_type(std::move(static_cast<alloc_type&>(other))), head_{&head_, &head_}, size_(other.size_) {
-        if (other.size_) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
+        if (other.size_ != 0) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
         dllist_make_cycle(&other.head_);
         other.size_ = 0;
     }
@@ -815,7 +819,7 @@ class object_node_chain : protected std::allocator_traits<Alloc>::template rebin
         node_t::destroy_nodes(*this, &head_);
         alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
         dllist_make_cycle(&head_);
-        if (other.size_) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
+        if (other.size_ != 0) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
         size_ = other.size_;
         dllist_make_cycle(&other.head_);
         other.size_ = 0;
@@ -828,7 +832,7 @@ class object_node_chain : protected std::allocator_traits<Alloc>::template rebin
     void push_back(node_handle&& h) { append(std::move(h).release(*this)); }
 
     node_handle pop_front() noexcept {
-        assert(size_);
+        assert(size_ != 0);
         node_t* node = node_t::from_links(head_.next);
         dllist_remove(head_.next);
         --size_;
@@ -978,7 +982,7 @@ class object_t {
     append_return_type<value_type, list_links_t*> append_unique(alloc_type& al, key_type key, value_type&& v) {
         if (p_->ref_count > 1 || size() == p_->bucket_count) { reserve(al, 1, reserve_mode::extra); }
         const auto result = find_hash_position(key);
-        if (*result.p_bucket_next) { return {*result.p_bucket_next, false, std::move(v)}; }
+        if (*result.p_bucket_next != nullptr) { return {*result.p_bucket_next, false, std::move(v)}; }
         node_t& node = *node_t::construct(al, key, std::move(v));
         append_node(node, result);
         return {&node.links_, true, {}};
@@ -986,9 +990,9 @@ class object_t {
 
     append_return_type<node_handle, list_links_t*> append_unique(alloc_type& al, node_handle&& h) {
         if (p_->ref_count > 1 || size() == p_->bucket_count) { reserve(al, 1, reserve_mode::extra); }
-        assert(h.node_);
+        assert(h.node_ != nullptr);
         const auto result = find_hash_position(h.node_->key());
-        if (*result.p_bucket_next) { return {*result.p_bucket_next, false, std::move(h)}; }
+        if (*result.p_bucket_next != nullptr) { return {*result.p_bucket_next, false, std::move(h)}; }
         node_t& node = std::move(h).release(al);
         append_node(node, result);
         return {&node.links_, true, {}};
@@ -1253,11 +1257,11 @@ class value_iterator_proxy {
 #endif  // __cplusplus >= 201703L
     value_iterator_proxy& operator=(const value_iterator_proxy&) = delete;
 
-    bool is_object() const noexcept { return !begin_; }
+    bool is_object() const noexcept { return begin_ == nullptr; }
 
     key_type key() const noexcept {
         if (is_object()) { return get_object_node().key(); }
-        if (!index_string_len_) { create_index_string(); }
+        if (index_string_len_ == 0) { create_index_string(); }
         return key_type(index_string_, index_string_len_);
     }
 
@@ -1334,13 +1338,13 @@ class value_iterator
     }
 
     void increment() noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(is_object() ? ptr_ != node_traits::get_head(node()) : begin_ <= ptr_ && ptr_ < end_);
         ptr_ = is_object() ? static_cast<void*>(node_traits::get_next(node())) : static_cast<void*>(ptr() + 1);
     }
 
     void decrement() noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(is_object() ? ptr_ != node_traits::get_front(node_traits::get_head(node())) :
                                           begin_ < ptr_ && ptr_ <= end_);
         ptr_ = is_object() ? static_cast<void*>(node_traits::get_prev(node())) : static_cast<void*>(ptr() - 1);
@@ -1349,20 +1353,20 @@ class value_iterator
     template<bool ConstOther>
     bool is_equal_to(const value_iterator<CharT, Alloc, ConstOther>& other) const noexcept {
         assert(is_object() == other.is_object());
-        assert(!is_object() || (!ptr_ && !other.ptr_) || (ptr_ && other.ptr_));
-        uxs_iterator_assert(is_object() ?
-                                !ptr_ || node_traits::get_head(node()) == node_traits::get_head(other.node()) :
-                                begin_ == other.begin_ && end_ == other.end_);
+        assert(!is_object() || (ptr_ == nullptr && other.ptr_ == nullptr) || (ptr_ != nullptr && other.ptr_ != nullptr));
+        uxs_iterator_assert(is_object() ? ptr_ == nullptr ||
+                                              node_traits::get_head(node()) == node_traits::get_head(other.node()) :
+                                          begin_ == other.begin_ && end_ == other.end_);
         return ptr_ == other.ptr_;
     }
 
     value_iterator_proxy<CharT, Alloc, Const> dereference() const noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(is_object() ? ptr_ != node_traits::get_head(node()) : begin_ <= ptr_ && ptr_ < end_);
         return value_iterator_proxy<CharT, Alloc, Const>(ptr_, begin_);
     }
 
-    bool is_object() const noexcept { return !begin_; }
+    bool is_object() const noexcept { return begin_ == nullptr; }
     list_links_t* node() const noexcept { return static_cast<list_links_t*>(ptr_); }
     value_type* ptr() const noexcept { return static_cast<value_type*>(ptr_); }
 #if UXS_ITERATOR_DEBUG_LEVEL != 0

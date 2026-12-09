@@ -214,7 +214,7 @@ UXS_CONSTEXPR auto string_section(const StrLikeTy& s, Finder finder,
     const auto sv = to_string_view(s);
     auto p = sv.begin();
     auto from = sv.end();
-    const std::size_t fin = count ? start + count - 1 : std::numeric_limits<std::size_t>::max();
+    const std::size_t fin = count != 0 ? start + count - 1 : std::numeric_limits<std::size_t>::max();
     while (true) {
         const auto sub = finder(p, sv.end());
         if (pred(p, sub.first)) {
@@ -236,7 +236,7 @@ UXS_CONSTEXPR auto string_section(const StrLikeTy& s, Finder finder,
     const auto sv = to_string_view(s);
     auto p = sv.end();
     auto to = sv.begin();
-    const std::size_t fin = count ? start - count + 1 : 0;
+    const std::size_t fin = count != 0 ? start - count + 1 : 0;
     while (true) {
         const auto sub = finder(sv.begin(), p);
         if (pred(sub.second, p)) {

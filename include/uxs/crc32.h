@@ -16,7 +16,9 @@ class crc32_calc {
         return crc32;
     }
     UXS_CONSTEXPR std::uint32_t operator()(const char* cstr, std::uint32_t crc32 = 0xffffffff) const noexcept {
-        for (; *cstr; ++cstr) { crc32 = (crc32 >> 8) ^ table()[(crc32 & 0xff) ^ static_cast<std::uint8_t>(*cstr)]; }
+        for (; *cstr != '\0'; ++cstr) {
+            crc32 = (crc32 >> 8) ^ table()[(crc32 & 0xff) ^ static_cast<std::uint8_t>(*cstr)];
+        }
         return crc32;
     }
 

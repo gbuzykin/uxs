@@ -154,7 +154,7 @@ template<typename InputIt>
 UXS_CONSTEXPR from_utf_result<InputIt> from_utf32(InputIt first, InputIt last, std::uint32_t& code) {
     if (first == last) { return {first, utf_errc::empty}; }
     using unsigned_ty = typename std::make_unsigned<std::remove_cvref_t<decltype(*first)>>::type;
-    code = static_cast<unsigned_ty>(*first);
+    code = static_cast<unsigned_ty>(*first);  // NOLINT(bugprone-signed-char-misuse)
     ++first;
     return {first, is_utf_wellformed(code) ? utf_errc::wellformed : utf_errc::invalid};
 }

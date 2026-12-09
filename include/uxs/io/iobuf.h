@@ -20,13 +20,13 @@ class basic_iobuf : public basic_ibuf<CharT> {
     est::span<char_type> avail_view() const noexcept { return est::as_span(curr(), this->avail()); }
 
     basic_iobuf& reserve() {
-        if (this->avail() || (this->good() && overflow() >= 0)) { return *this; }
+        if (this->avail() != 0 || (this->good() && overflow() >= 0)) { return *this; }
         this->setstate(iostate_bits::bad);
         return *this;
     }
 
     basic_iobuf& put(char_type ch) {
-        if (this->avail() || (this->good() && overflow() >= 0)) {
+        if (this->avail() != 0 || (this->good() && overflow() >= 0)) {
             this->next() = ch;
             return *this;
         }
@@ -38,7 +38,7 @@ class basic_iobuf : public basic_ibuf<CharT> {
     basic_iobuf& write(InputIt first, InputIt last) {
         assert(first <= last);
         size_type count = static_cast<size_type>(last - first);
-        if (!count) { return *this; }
+        if (count == 0) { return *this; }
         for (size_type n_avail = this->avail(); count > n_avail; n_avail = this->avail()) {
             std::copy_n(first, n_avail, curr());
             this->setpos(this->capacity());

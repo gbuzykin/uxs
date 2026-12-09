@@ -11,7 +11,8 @@
 using namespace uxs;
 
 struct writing_desc_t {
-    explicit writing_desc_t(std::string fname, void* zip_arch) noexcept : fname(std::move(fname)), zip_arch(zip_arch) {}
+    explicit writing_desc_t(std::string fname, zip_t* zip_arch) noexcept
+        : fname(std::move(fname)), zip_arch(zip_arch) {}
     std::string fname;
     zip_t* zip_arch = nullptr;
     zip_source_t* zip_source = nullptr;

@@ -91,7 +91,7 @@ using to_normal_string_view_t = std::basic_string_view<string_char_type<StrLikeT
 
 template<typename StrLikeTy, typename = std::enable_if_t<is_string_like<StrLikeTy>::value>>
 UXS_CONSTEXPR to_normal_string_view_t<StrLikeTy> to_normal_string_view(const StrLikeTy& s) {
-    to_string_view_t<StrLikeTy> sv(s);
+    const to_string_view_t<StrLikeTy> sv(s);
     return to_normal_string_view_t<StrLikeTy>(sv.data(), sv.size());
 }
 
@@ -141,7 +141,7 @@ UXS_CONSTEXPR std::basic_string_view<est::iterator_value_t<Iter>> to_string_view
     } else {
 #endif  // __cplusplus >= 202002L
         const std::size_t size = static_cast<std::size_t>(last - first);
-        if (!size) { return {}; }
+        if (size == 0) { return {}; }
         return std::basic_string_view<est::iterator_value_t<Iter>>(&*first, size);
 #if __cplusplus >= 202002L
     }

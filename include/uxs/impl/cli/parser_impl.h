@@ -96,7 +96,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
             } else {
                 for (const int argc1 = val.is_multiple() ? 0 : argc - 1; argc > argc1; --argc, ++argv) {
                     const std::basic_string_view<CharT> arg(*argv + n_prefix);
-                    if ((!n_prefix && find_option_by_key(arg) != cmd->opt_map_.end()) || !val.get_handler()(arg)) {
+                    if ((n_prefix == 0 && find_option_by_key(arg) != cmd->opt_map_.end()) || !val.get_handler()(arg)) {
                         break;
                     }
                     n_prefix = 0;
@@ -124,7 +124,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
             for (const auto& val : opt.get_values()) {
                 if (parse_value(*val, n_prefix)) {
                     n_prefix = 0;
-                } else if (n_prefix || !val->is_optional()) {
+                } else if (n_prefix != 0 || !val->is_optional()) {
                     return {parsing_status::invalid_value, argc0 - argc, &*val};
                 }
             }
@@ -142,7 +142,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
                     }
                     break;
                 }
-                if (val->is_optional() || count_multiple) {
+                if (val->is_optional() || count_multiple != 0) {
                     ++val_it;
                     count_multiple = 0;
                 } else {
@@ -154,7 +154,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
         }
     }
 
-    if (count_multiple) { ++val_it; }
+    if (count_multiple != 0) { ++val_it; }
 
     while (val_it != cmd->values_.end()) {
         const auto& val = *val_it++;
@@ -193,11 +193,11 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
                 if (specified.find(&*opt) != specified.end()) {
                     is_specified = true;
                 } else if (!is_child_optional) {
-                    if (!first_unspecified) { first_unspecified = &*opt; }
+                    if (first_unspecified == nullptr) { first_unspecified = &*opt; }
                     if (is_specified) { break; }
                 }
             }
-            if (is_specified && first_unspecified) {
+            if (is_specified && first_unspecified != nullptr) {
                 result.status = parsing_status::unspecified_option;
                 result.node = first_unspecified;
                 return false;
@@ -269,7 +269,7 @@ template<typename CharT>
 void print_text_with_margin(basic_iobuf<CharT>& out, std::basic_string_view<CharT> text, std::size_t left_margin) {
     auto it = text.begin();
     while (it != text.end()) {
-        auto end_it = std::find(it, text.end(), '\n');
+        auto end_it = std::find(it, text.end(), '\n');  // NOLINT(readability-qualified-auto)
         if (end_it != text.end()) { ++end_it; }
         if (it != text.begin()) { out.fill_n(left_margin, ' '); }
         out.write(est::as_span(&*it, static_cast<std::size_t>(end_it - it)));
@@ -303,7 +303,7 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
         std::size_t width = left_margin + name_.size();
         std::vector<std::basic_string<CharT>> cmd_names;
         cmd_names.reserve(4);
-        for (const auto* p = this->get_parent_command(); p; p = p->get_parent_command()) {
+        for (const auto* p = this->get_parent_command(); p != nullptr; p = p->get_parent_command()) {
             cmd_names.emplace_back(p->name_);
         }
 

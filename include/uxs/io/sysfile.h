@@ -10,7 +10,7 @@ class file_desc_t {
     explicit file_desc_t(int h) noexcept : h(h) {}
     explicit file_desc_t(void* h) noexcept : h(reinterpret_cast<std::intptr_t>(h)) {}
     operator int() const noexcept { return static_cast<int>(h); }
-    operator void*() const noexcept { return reinterpret_cast<void*>(h); }
+    operator void*() const noexcept { return reinterpret_cast<void*>(h); }  // NOLINT(performance-no-int-to-ptr)
     friend bool operator==(file_desc_t lhs, file_desc_t rhs) noexcept { return lhs.h == rhs.h; }
     friend bool operator!=(file_desc_t lhs, file_desc_t rhs) noexcept { return !(lhs == rhs); }
 

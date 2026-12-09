@@ -97,7 +97,7 @@ struct char_tbl_t {
     }
     template<typename CharT>
     static UXS_CONSTEXPR std::uint8_t dig_v_dispatch(CharT ch, std::false_type /* one byte */) noexcept {
-        return !(ch & ~0xff) ? values()[static_cast<std::uint8_t>(ch)] : 0xff;
+        return (ch & ~0xff) == 0 ? values()[static_cast<std::uint8_t>(ch)] : 0xff;
     }
 
     template<typename CharT, typename = std::enable_if_t<std::is_integral<CharT>::value>>
@@ -106,11 +106,11 @@ struct char_tbl_t {
     }
     template<typename CharT>
     static UXS_CONSTEXPR bool has_bits_dispatch(CharT ch, std::uint8_t b, std::true_type /* one byte */) noexcept {
-        return flags()[static_cast<std::uint8_t>(ch)] & b;
+        return (flags()[static_cast<std::uint8_t>(ch)] & b) != 0;
     }
     template<typename CharT>
     static UXS_CONSTEXPR bool has_bits_dispatch(CharT ch, std::uint8_t b, std::false_type /* one byte */) noexcept {
-        return !(ch & ~0xff) && (flags()[static_cast<std::uint8_t>(ch)] & b);
+        return (ch & ~0xff) == 0 && (flags()[static_cast<std::uint8_t>(ch)] & b) != 0;
     }
 };  // namespace detail
 
