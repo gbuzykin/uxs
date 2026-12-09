@@ -22,10 +22,10 @@ enum class iomode : unsigned {
     text = 0,
 #endif  // defined(WIN32)
     invert_endian = est::bit(7),
-    z_compr = est::bit(8),
-    compr_level = est::bit(12),
-    compr_level_mask = est::genmask(15, 12),
-    ctrl_esc = est::bit(16),
+    z_compression = est::bit(8),
+    compression_level = est::bit(12),
+    compression_level_mask = est::genmask(15, 12),
+    parse_ctrl_esc = est::bit(16),
     skip_ctrl_esc = est::bit(17) | est::bit(16),
 };
 UXS_IMPLEMENT_BITWISE_OPS_FOR_ENUM(iomode);

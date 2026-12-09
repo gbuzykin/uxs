@@ -15,10 +15,10 @@ struct regex_finder {
     using iterator = typename std::basic_string_view<char_type, CharTraits>::const_iterator;
     const std::basic_regex<char_type, RegexTraits>& re;
     explicit regex_finder(const std::basic_regex<char_type, RegexTraits>& re) : re(re) {}
-    std::pair<iterator, iterator> operator()(iterator begin, iterator end) const {
+    std::pair<iterator, iterator> operator()(iterator first, iterator last) const {
         std::match_results<iterator> m;
-        if (std::regex_search(begin, end, m, re)) { return m[0]; }
-        return std::make_pair(end, end);
+        if (std::regex_search(first, last, m, re)) { return m[0]; }
+        return std::make_pair(last, last);
     }
 };
 }  // namespace detail

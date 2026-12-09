@@ -106,14 +106,14 @@ UXS_CONSTEXPR to_utf_result<OutputIt> to_utf8(std::uint32_t code, OutputIt out) 
 template<typename InputIt>
 UXS_CONSTEXPR from_utf_result<InputIt> from_utf16(InputIt first, InputIt last, std::uint32_t& code) {
     if (first == last) { return {first, utf_errc::empty}; }
-    const std::uint16_t ch0 = static_cast<std::uint16_t>(*first);
+    const std::uint16_t lower = static_cast<std::uint16_t>(*first);
     ++first;
-    code = ch0;
-    if (!is_utf_surrogate(ch0)) { return {first, utf_errc::wellformed}; }
-    if (first == last || !is_utf_lower_surrogate(ch0) || !is_utf_upper_surrogate(*first)) {
+    code = lower;
+    if (!is_utf_surrogate(lower)) { return {first, utf_errc::wellformed}; }
+    if (first == last || !is_utf_lower_surrogate(lower) || !is_utf_upper_surrogate(*first)) {
         return {first, utf_errc::invalid};
     }
-    code = combine_utf_surrogate_code(ch0, *first);
+    code = combine_utf_surrogate_code(lower, *first);
     ++first;
     return {first, utf_errc::wellformed};
 }
@@ -121,20 +121,20 @@ UXS_CONSTEXPR from_utf_result<InputIt> from_utf16(InputIt first, InputIt last, s
 template<typename OutputIt>
 UXS_CONSTEXPR to_utf_result<OutputIt> to_utf16(std::uint32_t code, OutputIt out) {
     unsigned count = 1;
-    std::uint16_t ch[2] = {};
+    std::uint16_t parts[2] = {};
     if (!is_utf_wellformed(code)) {
-        ch[0] = 0xfffd;
+        parts[0] = 0xfffd;
     } else if (code < 0x10000) {
-        ch[0] = static_cast<std::uint16_t>(code);
+        parts[0] = static_cast<std::uint16_t>(code);
     } else {
         count = 2;
         code -= 0x10000;
-        ch[0] = 0xdc00 | static_cast<std::uint16_t>(code & 0x3ff);
-        ch[1] = 0xd800 | static_cast<std::uint16_t>(code >> 10);
+        parts[0] = 0xdc00 | static_cast<std::uint16_t>(code & 0x3ff);
+        parts[1] = 0xd800 | static_cast<std::uint16_t>(code >> 10);
     }
     const unsigned n_written = count;
     do {
-        *out = ch[--count];
+        *out = parts[--count];
         ++out;
     } while (count > 0);
     return {std::move(out), n_written};

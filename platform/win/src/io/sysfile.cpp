@@ -81,7 +81,7 @@ int sysfile::write(const void* data, std::size_t sz, std::size_t& n_written) {
     return 0;
 }
 
-int sysfile::apply_ctrlesc(est::span<const std::uint8_t> v) {
+int sysfile::apply_ctrl_esc(est::span<const std::uint8_t> v) {
     CONSOLE_SCREEN_BUFFER_INFO info{};
     if (!::GetConsoleScreenBufferInfo(fd_, &info)) { return -1; }
     static constexpr std::array<WORD, 8> fg_color = {0,

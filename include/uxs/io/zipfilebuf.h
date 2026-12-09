@@ -39,9 +39,9 @@ class basic_zipfilebuf : public basic_devbuf<CharT> {
     template<typename NameCharT>
     bool open(ziparch& arch, const NameCharT* fname, iomode mode) {
         this->freebuf();
-        const bool res = zip_file_.open(arch, fname, mode);
-        if (res) { this->initbuf(mode); }
-        return res;
+        const bool result = zip_file_.open(arch, fname, mode);
+        if (result) { this->initbuf(mode); }
+        return result;
     }
 
     template<typename NameCharT>
@@ -50,7 +50,9 @@ class basic_zipfilebuf : public basic_devbuf<CharT> {
                     detail::iomode_from_str(mode, est::is_character<CharT>::value ? iomode::text : iomode::none));
     }
 
-    void set_compression(zipfile_compression compr, unsigned level = 0) { zip_file_.set_compression(compr, level); }
+    void set_compression(zipfile_compression compression, unsigned level = 0) {
+        zip_file_.set_compression(compression, level);
+    }
 
     void close() noexcept {
         this->freebuf();

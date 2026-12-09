@@ -129,16 +129,16 @@ struct from_string_impl<guid, CharT> {
 template<typename CharT>
 struct to_string_impl<guid, CharT> {
     template<typename StrTy>
-    void operator()(StrTy& out, guid val, fmt_opts fmt = {}) const {
+    void operator()(StrTy& out, guid val, fmt_opts opts = {}) const {
         const unsigned len = 38;
-        const char* digs = !!(fmt.flags & fmt_flags::uppercase) ? "0123456789ABCDEF" : "0123456789abcdef";
+        const char* digs = !!(opts.flags & fmt_flags::uppercase) ? "0123456789ABCDEF" : "0123456789abcdef";
         std::array<typename StrTy::value_type, len> buf;
         buf[0] = '{', buf[9] = '-', buf[14] = '-', buf[19] = '-', buf[24] = '-', buf[37] = '}';
         unsigned n = 0;
         UXS_CONSTEXPR_DATA std::uint8_t byte_pos[16] = {7, 5, 3, 1, 12, 10, 17, 15, 20, 22, 25, 27, 29, 31, 33, 35};
         for (const std::uint8_t b : val.data8) { detail::to_hex(b, &buf[byte_pos[n++]], digs); }
         const auto fn = [&buf](StrTy& out) { out.append(buf.data(), buf.size()); };
-        fmt.width > len ? append_adjusted(out, fn, len, fmt) : fn(out);
+        opts.width > len ? append_adjusted(out, fn, len, opts) : fn(out);
     }
 };
 

@@ -142,32 +142,32 @@ concept to_string_convertible = is_to_string_convertible_v<Ty, CharT>;
 // --------------------------
 
 template<typename StrTy, typename PrintFn>
-void append_adjusted(StrTy& out, PrintFn&& fn, unsigned len, fmt_opts fmt, bool prefer_right = false) {
-    unsigned left = fmt.width - len;
+void append_adjusted(StrTy& out, PrintFn&& fn, unsigned len, fmt_opts opts, bool prefer_right = false) {
+    unsigned left = opts.width - len;
     unsigned right = left;
-    if ((fmt.flags & fmt_flags::adjust_field) == fmt_flags::left) {
+    if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::left) {
         left = 0;
-    } else if ((fmt.flags & fmt_flags::adjust_field) == fmt_flags::internal) {
+    } else if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::internal) {
         left >>= 1, right -= left;
-    } else if ((fmt.flags & fmt_flags::adjust_field) == fmt_flags::right || prefer_right) {
+    } else if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::right || prefer_right) {
         right = 0;
     } else {
         left = 0;
     }
-    out.append(left, fmt.fill);
+    out.append(left, opts.fill);
     fn(out);
-    out.append(right, fmt.fill);
+    out.append(right, opts.fill);
 }
 
 template<typename StrTy, typename Range>
-void append_formatted_string(StrTy& out, const Range& s, fmt_opts fmt) {
+void append_formatted_string(StrTy& out, const Range& s, fmt_opts opts) {
     using char_type = typename StrTy::value_type;
-    const std::size_t max_width = fmt.prec >= 0 ? fmt.prec : std::numeric_limits<std::size_t>::max();
-    if (!(fmt.flags & fmt_flags::debug_format)) {
+    const std::size_t max_width = opts.prec >= 0 ? opts.prec : std::numeric_limits<std::size_t>::max();
+    if (!(opts.flags & fmt_flags::debug_format)) {
         std::size_t width = 0;
         auto first = std::begin(s);
         auto last = std::end(s);
-        if (fmt.prec >= 0 || fmt.width > 0) {
+        if (opts.prec >= 0 || opts.width > 0) {
             auto limit = first;
             while (limit != last) {
                 std::uint32_t code = 0;
@@ -179,13 +179,13 @@ void append_formatted_string(StrTy& out, const Range& s, fmt_opts fmt) {
             last = limit;
         }
         const auto fn = [first, last](StrTy& out) { utf_string_adapter<char_type>{}.append(out, first, last); };
-        return fmt.width > width ? append_adjusted(out, fn, static_cast<unsigned>(width), fmt) : fn(out);
+        return opts.width > width ? append_adjusted(out, fn, static_cast<unsigned>(width), opts) : fn(out);
     }
-    if (fmt.width == 0) { return (void)append_escaped_string(out, std::begin(s), std::end(s), '\"', max_width); }
+    if (opts.width == 0) { return (void)append_escaped_string(out, std::begin(s), std::end(s), '\"', max_width); }
     basic_dynbuffer<char_type> buf;
     const std::size_t width = append_escaped_string(buf, std::begin(s), std::end(s), '\"', max_width);
     const auto fn = [&buf](StrTy& out) { out.append(buf.data(), buf.size()); };
-    return fmt.width > width ? append_adjusted(out, fn, static_cast<unsigned>(width), fmt) : fn(out);
+    return opts.width > width ? append_adjusted(out, fn, static_cast<unsigned>(width), opts) : fn(out);
 }
 
 }  // namespace uxs

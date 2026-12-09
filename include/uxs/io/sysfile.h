@@ -60,7 +60,7 @@ class UXS_EXPORT sysfile : public iodevice {
     int read(void* data, std::size_t sz, std::size_t& n_read) override;
     int write(const void* data, std::size_t sz, std::size_t& n_written) override;
     std::int64_t seek(std::int64_t off, seekdir dir) override;
-    int apply_ctrlesc(est::span<const std::uint8_t> v) override;
+    int apply_ctrl_esc(est::span<const std::uint8_t> v) override;
     int truncate() override;
     int flush() override;
 

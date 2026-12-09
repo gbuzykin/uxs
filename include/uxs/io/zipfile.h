@@ -47,7 +47,7 @@ class UXS_EXPORT zipfile : public iodevice {
         return open(arch, index, detail::iomode_from_str(mode, iomode::none));
     }
 
-    void set_compression(zipfile_compression compr, unsigned level = 0);
+    void set_compression(zipfile_compression compression, unsigned level = 0);
     void close() noexcept;
 
     int read(void* data, std::size_t sz, std::size_t& n_read) override;
@@ -61,8 +61,8 @@ class UXS_EXPORT zipfile : public iodevice {
         std::string fname;
         void* zip_arch = nullptr;
         void* zip_source = nullptr;
-        zipfile_compression zip_compr = zipfile_compression::deflate;
-        unsigned zip_compr_level = 0;
+        zipfile_compression zip_compression = zipfile_compression::deflate;
+        unsigned zip_compression_level = 0;
     };
 
     iomode mode_ = iomode::none;
