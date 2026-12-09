@@ -290,9 +290,6 @@ OutputIt vformat_to(OutputIt out, const std::locale& loc, const StrLikeTy& fmt,
 
 template<typename OutputIt>
 struct format_to_n_result {
-#if __cplusplus < 201703L
-    format_to_n_result(OutputIt out, std::size_t size) : out(out), size(size) {}
-#endif  // __cplusplus < 201703L
     OutputIt out;
     std::size_t size;
 };

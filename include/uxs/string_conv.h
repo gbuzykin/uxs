@@ -47,11 +47,6 @@ struct fp_traits<long double> : fp_traits<double> {
 
 template<typename Ty, typename CharT>
 struct parse_result {
-#if __cplusplus < 201703L
-    parse_result(Ty val, const CharT* ptr,
-                 sconv_errc ec) noexcept(noexcept(std::is_nothrow_move_constructible<Ty>::value))
-        : val(std::move(val)), ptr(ptr), ec(ec) {}
-#endif  // __cplusplus < 201703L
     Ty val;
     const CharT* ptr;
     sconv_errc ec;
@@ -308,9 +303,6 @@ CharT* to_chars(CharT* p, const std::locale& loc, const Ty& val, fmt_opts fmt) {
 
 template<typename CharT>
 struct chars_to_n_result {
-#if __cplusplus < 201703L
-    chars_to_n_result(CharT* out, std::size_t size) noexcept : out(out), size(size) {}
-#endif  // __cplusplus < 201703L
     CharT* out;
     std::size_t size;
 };
