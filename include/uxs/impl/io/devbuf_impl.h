@@ -65,19 +65,26 @@ basic_devbuf<CharT, Alloc>::~basic_devbuf() {
 
 template<typename CharT, typename Alloc>
 basic_devbuf<CharT, Alloc>::basic_devbuf(basic_devbuf&& other) noexcept
-    : alloc_type(std::move(other)), basic_iobuf<CharT>(std::move(other)), dev_(other.dev_), buf_(other.buf_),
+    : alloc_type(std::move(static_cast<alloc_type&>(other))),
+      basic_iobuf<CharT>(std::move(static_cast<basic_iobuf<CharT>&>(other))), dev_(other.dev_), buf_(other.buf_),
       tie_buf_(other.tie_buf_) {
-    other.dev_ = nullptr, other.buf_ = nullptr, other.tie_buf_ = nullptr;
+    other.dev_ = nullptr;
+    other.buf_ = nullptr;
+    other.tie_buf_ = nullptr;
 }
 
 template<typename CharT, typename Alloc>
 basic_devbuf<CharT, Alloc>& basic_devbuf<CharT, Alloc>::operator=(basic_devbuf&& other) noexcept {
     if (&other == this) { return *this; }
     freebuf();
-    alloc_type::operator=(std::move(other));
-    basic_iobuf<CharT>::operator=(std::move(other));
-    dev_ = other.dev_, buf_ = other.buf_, tie_buf_ = other.tie_buf_;
-    other.dev_ = nullptr, other.buf_ = nullptr, other.tie_buf_ = nullptr;
+    alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
+    basic_iobuf<CharT>::operator=(std::move(static_cast<basic_iobuf<CharT>&>(other)));
+    dev_ = other.dev_;
+    buf_ = other.buf_;
+    tie_buf_ = other.tie_buf_;
+    other.dev_ = nullptr;
+    other.buf_ = nullptr;
+    other.tie_buf_ = nullptr;
     return *this;
 }
 

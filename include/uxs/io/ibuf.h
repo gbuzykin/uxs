@@ -28,8 +28,6 @@ class basic_ibuf : public iostate {
     explicit basic_ibuf(iomode mode) noexcept : iostate(mode) {}
     basic_ibuf(iomode mode, iostate_bits state) noexcept : iostate(mode, state) {}
     virtual ~basic_ibuf() = default;
-    basic_ibuf(const basic_ibuf&) = delete;
-    basic_ibuf& operator=(const basic_ibuf&) = delete;
     UXS_EXPORT basic_ibuf(basic_ibuf&& other) noexcept;
     UXS_EXPORT basic_ibuf& operator=(basic_ibuf&& other) noexcept;
 

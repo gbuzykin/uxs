@@ -25,12 +25,14 @@ class basic_zipfilebuf : public basic_devbuf<CharT> {
     ~basic_zipfilebuf() override { this->freebuf(); }
 
     basic_zipfilebuf(basic_zipfilebuf&& other) noexcept
-        : basic_devbuf<CharT>(std::move(other)), zip_file_(std::move(other.zip_file_)) {
+        : basic_devbuf<CharT>(std::move(static_cast<basic_devbuf<CharT>&>(other))),
+          zip_file_(std::move(other.zip_file_)) {
         this->setdev(&zip_file_);
     }
+
     basic_zipfilebuf& operator=(basic_zipfilebuf&& other) noexcept {
         if (&other == this) { return *this; }
-        basic_devbuf<CharT>::operator=(std::move(other));
+        basic_devbuf<CharT>::operator=(std::move(static_cast<basic_devbuf<CharT>&>(other)));
         zip_file_ = std::move(other.zip_file_);
         this->setdev(&zip_file_);
         return *this;

@@ -34,7 +34,9 @@ class UXS_EXPORT sysfile : public iodevice {
     }
 
     ~sysfile() override { close(); }
+
     sysfile(sysfile&& other) noexcept : fd_(other.detach()) {}
+
     sysfile& operator=(sysfile&& other) noexcept {
         if (&other == this) { return *this; }
         attach(other.detach());

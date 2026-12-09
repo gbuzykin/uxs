@@ -24,14 +24,23 @@ struct zipfile_info {
 class ziparch_source {
  public:
     ziparch_source() noexcept = default;
-    ziparch_source(ziparch_source&& other) noexcept : data_(other.data_), size_(other.size_) { other.data_ = nullptr; }
+
+    ~ziparch_source() { std::free(data_); }
+
+    ziparch_source(ziparch_source&& other) noexcept : data_(other.data_), size_(other.size_) {
+        other.data_ = nullptr;
+        other.size_ = 0;
+    }
+
     ziparch_source& operator=(ziparch_source&& other) noexcept {
         if (&other == this) { return *this; }
-        data_ = other.data_, size_ = other.size_;
+        data_ = other.data_;
+        size_ = other.size_;
         other.data_ = nullptr;
+        other.size_ = 0;
         return *this;
     }
-    ~ziparch_source() { std::free(data_); }
+
     const void* data() const noexcept { return data_; }
     std::size_t size() const noexcept { return size_; }
 
@@ -59,13 +68,18 @@ class ziparch {
     ziparch(zip_sourced_t) { open_sourced(); }
 
     ~ziparch() { close(); }
+
     ziparch(ziparch&& other) noexcept : zip_(other.zip_), zip_source_(other.zip_source_) {
-        other.zip_ = other.zip_source_ = nullptr;
+        other.zip_ = nullptr;
+        other.zip_source_ = nullptr;
     }
+
     ziparch& operator=(ziparch&& other) noexcept {
         if (&other == this) { return *this; }
-        zip_ = other.zip_, zip_source_ = other.zip_source_;
-        other.zip_ = other.zip_source_ = nullptr;
+        zip_ = other.zip_;
+        zip_source_ = other.zip_source_;
+        other.zip_ = nullptr;
+        other.zip_source_ = nullptr;
         return *this;
     }
 
