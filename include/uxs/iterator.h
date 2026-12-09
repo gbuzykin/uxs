@@ -123,7 +123,8 @@ class iterator_range {
     UXS_CONSTEXPR bool empty() const { return first_ == last_; }
 
  private:
-    Iter first_, last_;
+    Iter first_;
+    Iter last_;
 };
 
 template<typename Iter>
@@ -406,7 +407,9 @@ class array_iterator
         : ptr_(other.ptr_), begin_(other.begin_), end_(other.end_) {}
     template<bool Const_ = Const>
     array_iterator& operator=(const std::enable_if_t<Const_, array_iterator<Traits, false>>& other) noexcept {
-        ptr_ = other.ptr_, begin_ = other.begin_, end_ = other.end_;
+        ptr_ = other.ptr_;
+        begin_ = other.begin_;
+        end_ = other.end_;
         return *this;
     }
 #else   // UXS_ITERATOR_DEBUG_LEVEL != 0

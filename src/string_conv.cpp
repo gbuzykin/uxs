@@ -24,8 +24,10 @@ UXS_FORCE_INLINE std::uint64_t umul128(std::uint64_t x, std::uint64_t y, std::ui
     result_hi = static_cast<std::uint64_t>(p >> 64);
     return static_cast<std::uint64_t>(p);
 #else
-    const std::uint64_t lower = lo32(x) * lo32(y) + lo32(bias), higher = hi32(x) * hi32(y);
-    const std::uint64_t mid1 = lo32(x) * hi32(y) + hi32(bias), mid2 = hi32(x) * lo32(y) + hi32(lower);
+    const std::uint64_t lower = lo32(x) * lo32(y) + lo32(bias);
+    const std::uint64_t higher = hi32(x) * hi32(y);
+    const std::uint64_t mid1 = lo32(x) * hi32(y) + hi32(bias);
+    const std::uint64_t mid2 = hi32(x) * lo32(y) + hi32(lower);
     const std::uint64_t t = lo32(mid1) + lo32(mid2);
     result_hi = higher + hi32(mid1) + hi32(mid2) + hi32(t);
     return make64(lo32(t), lo32(lower));
@@ -152,9 +154,11 @@ UXS_FORCE_INLINE std::uint64_t udiv128(uint128_t x, std::uint64_t y) {
     return static_cast<std::uint64_t>(((static_cast<gcc_ints::uint128>(x.hi) << 64) | x.lo) / y);
 #else
     uint128_t denominator{y, 0};
-    std::uint64_t quotient = 0, bit = msb64;
+    std::uint64_t quotient = 0;
+    std::uint64_t bit = msb64;
     for (int i = 0; i < 64; ++i, bit >>= 1) {
-        denominator.lo = (denominator.hi << 63) | (denominator.lo >> 1), denominator.hi >>= 1;
+        denominator.lo = (denominator.hi << 63) | (denominator.lo >> 1);
+        denominator.hi >>= 1;
         if (x.hi > denominator.hi || (x.hi == denominator.hi && x.lo >= denominator.lo)) {
             sub64_borrow(x.hi, denominator.hi, x.hi, sub64_borrow(x.lo, denominator.lo, x.lo));
             quotient |= bit;
@@ -174,7 +178,10 @@ std::uint64_t sconv::bignum_mul32(std::uint64_t* x, unsigned sz, std::uint32_t m
     std::uint64_t higher = bias;
     std::uint64_t* x0 = x;
     x += sz;
-    do { --x, *x = umul64x32(*x, mul, static_cast<std::uint32_t>(higher), higher); } while (x != x0);
+    do {
+        --x;
+        *x = umul64x32(*x, mul, static_cast<std::uint32_t>(higher), higher);
+    } while (x != x0);
     return higher;
 }
 
@@ -186,7 +193,10 @@ inline std::uint64_t bignum_mul(std::uint64_t* x, unsigned sz, std::uint64_t mul
     std::uint64_t* x0 = x;
     x += sz - 1;
     *x = umul128(*x, mul, higher);
-    while (x != x0) { --x, *x = umul128(*x, mul, higher, higher); }
+    while (x != x0) {
+        --x;
+        *x = umul128(*x, mul, higher, higher);
+    }
     return higher;
 }
 
@@ -196,7 +206,10 @@ inline std::uint64_t bignum_mul(std::uint64_t* x, const std::uint64_t* y, unsign
     std::uint64_t* x0 = x;
     x += sz - 1, y += sz - 1;
     *x = umul128(*y, mul, higher);
-    while (x != x0) { --x, --y, *x = umul128(*y, mul, higher, higher); }
+    while (x != x0) {
+        --x, --y;
+        *x = umul128(*y, mul, higher, higher);
+    }
     return higher;
 }
 
@@ -206,7 +219,10 @@ inline std::uint64_t bignum_addmul(std::uint64_t* x, const std::uint64_t* y, uns
     std::uint64_t* x0 = x;
     x += sz - 1, y += sz;
     one_bit_t carry = add64_carry(*x, umul128(*--y, mul, higher), *x);
-    while (x != x0) { --x, carry = add64_carry(*x, umul128(*--y, mul, higher, higher), *x, carry); }
+    while (x != x0) {
+        --x;
+        carry = add64_carry(*x, umul128(*--y, mul, higher, higher), *x, carry);
+    }
     return higher + carry;
 }
 
@@ -214,7 +230,10 @@ inline void bignum_mul_vec(std::uint64_t* x, const std::uint64_t* y, unsigned sz
     std::uint64_t* x0 = x;
     x += sz_x - 1;
     *x = bignum_mul(x + 1, y, sz_y, *x);
-    while (x != x0) { --x, *x = bignum_addmul(x + 1, y, sz_y, *x); }
+    while (x != x0) {
+        --x;
+        *x = bignum_addmul(x + 1, y, sz_y, *x);
+    }
 }
 
 inline unsigned bignum_trim_unused(const std::uint64_t* x, unsigned sz) {
@@ -234,11 +253,17 @@ inline std::uint64_t bignum_submul(std::uint64_t* x, const std::uint64_t* y, uns
     if (sz > sz_x) {
         std::uint64_t* x1 = x0 + sz_x;
         borrow = sub64_borrow(0, lower, *x);
-        while (x != x1) { --x, --y, borrow = sub64_borrow(0, umul128(*y, mul, higher, higher), *x, borrow); }
+        while (x != x1) {
+            --x, --y;
+            borrow = sub64_borrow(0, umul128(*y, mul, higher, higher), *x, borrow);
+        }
     } else {
         borrow = sub64_borrow(*x, lower, *x);
     }
-    while (x != x0) { --x, --y, borrow = sub64_borrow(*x, umul128(*y, mul, higher, higher), *x, borrow); }
+    while (x != x0) {
+        --x, --y;
+        borrow = sub64_borrow(*x, umul128(*y, mul, higher, higher), *x, borrow);
+    }
     return higher + borrow;
 }
 
@@ -247,7 +272,10 @@ inline one_bit_t bignum_add(std::uint64_t* x, const std::uint64_t* y, unsigned s
     std::uint64_t* x0 = x;
     x += sz - 1, y += sz - 1;
     one_bit_t carry = add64_carry(*x, *y, *x);
-    while (x != x0) { --x, --y, carry = add64_carry(*x, *y, *x, carry); }
+    while (x != x0) {
+        --x, --y;
+        carry = add64_carry(*x, *y, *x, carry);
+    }
     return carry;
 }
 
@@ -265,7 +293,8 @@ inline std::uint64_t bignum_divmod(std::uint64_t integral, std::uint64_t* x, con
     // Subtract scaled denominator from numerator
     if (integral < bignum_submul(x, y, sz_x, sz, quotient)) {
         // In case of overflow just add one denominator
-        bignum_add(x, y, sz), --quotient;
+        bignum_add(x, y, sz);
+        --quotient;
     }
     return quotient;
 }
@@ -274,7 +303,10 @@ inline std::uint64_t bignum_shift_left(std::uint64_t* x, unsigned sz, unsigned s
     assert(sz);
     std::uint64_t* x0 = x + sz - 1;
     const std::uint64_t higher = *x >> (64 - shift);
-    while (x != x0) { *x = shl128(*x, *(x + 1), shift), ++x; }
+    while (x != x0) {
+        *x = shl128(*x, *(x + 1), shift);
+        ++x;
+    }
     *x <<= shift;
     return higher;
 }
@@ -284,7 +316,10 @@ inline std::uint64_t bignum_shift_right(std::uint64_t higher, std::uint64_t* x, 
     std::uint64_t* x0 = x;
     x += sz - 1;
     const std::uint64_t lower = *x << (64 - shift);
-    while (x != x0) { *x = shr128(*(x - 1), *x, shift), --x; }
+    while (x != x0) {
+        *x = shr128(*(x - 1), *x, shift);
+        --x;
+    }
     *x = shr128(higher, *x, shift);
     return lower;
 }
@@ -432,7 +467,10 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
     index -= 1000000;
     if (mul10 != 1) {
         const std::uint64_t higher = bignum_mul(m10, sz_num, mul10);
-        if (higher) { *--m10 = higher, ++sz_num; }
+        if (higher) {
+            *--m10 = higher;
+            ++sz_num;
+        }
     }
 
     // Obtain binary exponent
@@ -466,7 +504,8 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
                 bignum_mul_vec(big_denominator, denominator2.x, denominator.sz, denominator2.sz);
                 denominator.sz += denominator2.sz;
                 if (!big_denominator[denominator.sz - 1]) { --denominator.sz; }
-                denominator.exp += 1 + denominator2.exp, index += index2 + 1;
+                denominator.exp += 1 + denominator2.exp;
+                index += index2 + 1;
             } while (index < index0);
             const unsigned shift = 63 - sconv::ulog2(big_denominator[0]);
             if (shift > 0) {
@@ -478,14 +517,16 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
         }
         // After `bignum_divmod` the result can have 1 or 2 left zero bits
         m = bignum_divmod(m10[0], m10 + 1, denominator.x, sz_num, denominator.sz);
-        sz_num = std::max(sz_num, denominator.sz), exp2 -= denominator.exp;
+        sz_num = std::max(sz_num, denominator.sz);
+        exp2 -= denominator.exp;
     } else {
         if (index > 0) {
             if (--index >= bigpow10_tbl_size) { return static_cast<std::uint64_t>(exp_max) << bpm; }  // infinity
             const bignum_t multiplier = get_bigpow10(index);
             sz_num = bignum_trim_unused(m10 + 1, sz_num);
             bignum_mul_vec(m10, multiplier.x, sz_num + 1, multiplier.sz);
-            sz_num += multiplier.sz, exp2 += 1 + multiplier.exp;
+            sz_num += multiplier.sz;
+            exp2 += 1 + multiplier.exp;
         }
         // After multiplication the result can have 2 or 3 left zero bits,
         // so shift it left by 1 bit
@@ -493,7 +534,10 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
     }
 
     // Align mantissa so only 1 left bit is zero
-    if (!(m & (1ULL << 62))) { m <<= 1, --exp2; }
+    if (!(m & (1ULL << 62))) {
+        m <<= 1;
+        --exp2;
+    }
 
     if (exp2 >= exp_max) { return static_cast<std::uint64_t>(exp_max) << bpm; }  // infinity
     if (exp2 < -static_cast<int>(bpm)) { return 0; }                             // zero
@@ -546,7 +590,10 @@ std::uint64_t sconv::fp10_to_fp2(fp10_t& fp10, unsigned bpm, int exp_max) noexce
     unsigned shift = 64;
     const uint96_t coef = get_cached_pow10(fp10.exp);
     std::uint64_t frac = umul96x64_higher128(coef, m, m);
-    if (!(m & msb64)) { --shift, --exp2; }
+    if (!(m & msb64)) {
+        --shift;
+        --exp2;
+    }
 
     if (exp2 >= exp_max) { return static_cast<std::uint64_t>(exp_max) << bpm; }  // infinity
     if (exp2 < -static_cast<int>(bpm)) { return 0; }                             // zero
@@ -593,13 +640,17 @@ void sconv::fp_hex_fmt_t::format(unsigned bpm, int exp_bias) noexcept {
     // 1 (or 2 after round) for normalized, 0 for denormalized
     significand_ <<= 60 - bpm;
     if (exp_ > 0) {
-        significand_ |= 1ULL << 60, exp_ -= exp_bias;
+        significand_ |= 1ULL << 60;
+        exp_ -= exp_bias;
     } else {
         exp_ = 1 - exp_bias;
     }
     if (prec_ < 0) {
         prec_ = 15;
-        while (!(significand_ & 0xf)) { significand_ >>= 4, --prec_; }
+        while (!(significand_ & 0xf)) {
+            significand_ >>= 4;
+            --prec_;
+        }
     } else if (prec_ < 15) {  // round
         const std::uint64_t half = 1ULL << (59 - 4 * prec_);
         const std::uint64_t frac = significand_ & ((half << 1) - 1);
@@ -623,7 +674,8 @@ UXS_FORCE_INLINE void fix_fp2(sconv::fp_m64_t& fp2, unsigned bpm, int exp_bias) 
     } else {  // handle denormalized form
         const unsigned bpm0 = bpm;
         bpm = sconv::ulog2(fp2.m);
-        fp2.m <<= 63 - bpm, fp2.exp -= bpm0 - bpm - 1;
+        fp2.m <<= 63 - bpm;
+        fp2.exp -= bpm0 - bpm - 1;
     }
     fp2.exp -= exp_bias;
 }
@@ -645,11 +697,15 @@ UXS_FORCE_INLINE int remove_trailing_zeros(std::uint64_t& n, int max_remove) {
     while (s > 1) {
         const std::uint64_t q = rotr2(n * mod_inv_25);
         if (q > std::numeric_limits<std::uint64_t>::max() / 100U) { break; }
-        s -= 2, n = q;
+        s -= 2;
+        n = q;
     }
     if (s > 0) {
         const std::uint64_t q = rotr1(n * mod_inv_5);
-        if (q <= std::numeric_limits<std::uint64_t>::max() / 10U) { --s, n = q; }
+        if (q <= std::numeric_limits<std::uint64_t>::max() / 10U) {
+            --s;
+            n = q;
+        }
     }
     return max_remove - s;
 }
@@ -682,7 +738,8 @@ void sconv::fp_dec_fmt_t::format(fp_m64_t fp2, unsigned bpm, int exp_bias, fmt_f
     } else if (n_digs >= 0) {  // long decimal mantissa
         format_long_decimal(fp2, n_digs, fp_fmt);
     } else {  // zero
-        exp_ = 0, n_zeroes_ = prec_ + 1;
+        exp_ = 0;
+        n_zeroes_ = prec_ + 1;
     }
 }
 
@@ -725,7 +782,8 @@ void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bia
         if (err100_m < err100_p || (err100_m == err100_p && (significand_ & 1))) { ++significand_; }
         prec_ -= 2;
     } else if (err100_m < delta_minus) {
-        ++significand_, prec_ -= 2;
+        ++significand_;
+        prec_ -= 2;
     } else {
         // Try to remove only one digit
         significand_ = significand0;
@@ -735,7 +793,8 @@ void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bia
             if (err10_m < err10_p || (err10_m == err10_p && (significand_ & 1))) { ++significand_; }
             --prec_;
         } else if (err10_m < delta_minus) {
-            ++significand_, --prec_;
+            ++significand_;
+            --prec_;
         } else {
             significand_ = significand0;
             if (frac > half || (frac == half && (significand_ & 1))) { ++significand_; }
@@ -743,16 +802,25 @@ void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bia
     }
 
     // Reevaluate real digit count: it can be one more than expected
-    if (significand_ >= get_pow10(1 + prec_)) { ++prec_, ++exp_; }
+    if (significand_ >= get_pow10(1 + prec_)) {
+        ++prec_;
+        ++exp_;
+    }
 
     // Get rid of redundant trailing zeroes
     prec_ -= remove_trailing_zeros(significand_, prec_ - (exp_ <= 4 ? exp_ : 0));
 
     // Select format for number representation
-    if (exp_ >= -4 && exp_ <= prec_) { fixed_ = true, prec_ -= exp_; }
+    if (exp_ >= -4 && exp_ <= prec_) {
+        fixed_ = true;
+        prec_ -= exp_;
+    }
 
     // Put mandatory digit after decimal point. It is needed for JSON formatter
-    if (mandatory_frac && prec_ == 0) { significand_ *= 10U, prec_ = 1; }
+    if (mandatory_frac && prec_ == 0) {
+        significand_ *= 10U;
+        prec_ = 1;
+    }
 }
 
 void sconv::fp_dec_fmt_t::format_short_decimal(const fp_m64_t& fp2, int n_digs, fmt_flags fp_fmt) noexcept {
@@ -803,10 +871,14 @@ void sconv::fp_dec_fmt_t::format_short_decimal(const fp_m64_t& fp2, int n_digs, 
 
 finish:
     if (significand_ == 0) {
-        exp_ = 0, n_zeroes_ = prec_ + 1;
+        exp_ = 0;
+        n_zeroes_ = prec_ + 1;
     } else if (fp_fmt == fmt_flags::none || fp_fmt == fmt_flags::general) {
         // Select format for number representation
-        if (exp_ >= -4 && exp_ <= prec_) { fixed_ = true, prec_ -= exp_; }
+        if (exp_ >= -4 && exp_ <= prec_) {
+            fixed_ = true;
+            prec_ -= exp_;
+        }
         if (!alternate_ || fp_fmt == fmt_flags::none) { prec_ -= remove_trailing_zeros(significand_, prec_); }
     }
 }
@@ -849,7 +921,8 @@ void sconv::fp_dec_fmt_t::format_short_decimal_slow(const fp_m64_t& fp2, int n_d
             significand_ = (significand_ << shift) | bignum_shift_left(num, sz_num, shift);
         } else if (shift < 0) {
             num[sz_num] = bignum_shift_right(significand_, num, sz_num, -shift);
-            significand_ >>= -shift, ++sz_num;
+            significand_ >>= -shift;
+            ++sz_num;
         }
     } else {
         significand_ = mul_and_shift(fp2.m, mul10, 1 + fp2.exp);
@@ -901,11 +974,13 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
         // Note, that the first digit formally can belong [1, 20) range,
         // so we can get one digit more while calculating the first pack
         if (digs >= get_pow10(len)) {
-            ++exp_, ++len;
+            ++exp_;
+            ++len;
             if (fp_fmt == fmt_flags::fixed) { ++n_digs; }
         }
         gen_digits(p, digs, len);
-        p += len, n_digs -= len;
+        p += len;
+        n_digs -= len;
     };
 
     if (index > 0) {
@@ -935,7 +1010,9 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
                 digs = bignum_shift_left(num, sz_num, 1 + denominator.exp);
             }
             std::fill_n(p, gen_digits(p, digs, digs_len), '0');
-            p += digs_len, n_digs -= digs_len, --index;
+            p += digs_len;
+            n_digs -= digs_len;
+            --index;
         }
     } else {
         std::uint64_t digs = 0;
@@ -955,7 +1032,8 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
             const unsigned digs_len = std::min(n_digs, digs_per_64);
             digs = bignum_mul(num, sz_num, get_pow10(digs_len));
             std::fill_n(p, gen_digits(p, digs, digs_len), '0');
-            p += digs_len, n_digs -= digs_len;
+            p += digs_len;
+            n_digs -= digs_len;
         }
     }
 
@@ -969,9 +1047,12 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
                (*p == '5' && (((*(p - 1) - '0') & 1) || bignum_trim_unused(num, sz_num) /* nearest even */))) {
         // round to upper value
         while (*(p - 1) == '9') {
-            --p, ++n_digs;  // trailing zero
+            // trailing zero
+            --p;
+            ++n_digs;
             if (p == digs_buf_) {
-                ++exp_, *p++ = '0';
+                ++exp_;
+                *p++ = '0';
                 if (fp_fmt != fmt_flags::fixed) { --n_digs; }
                 break;
             }
@@ -982,13 +1063,21 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
     // Note: `n_digs` is trailing zero count
     if (fp_fmt == fmt_flags::none || fp_fmt == fmt_flags::general) {
         // Select format for number representation
-        if (exp_ >= -4 && exp_ <= prec_) { fixed_ = true, prec_ -= exp_; }
+        if (exp_ >= -4 && exp_ <= prec_) {
+            fixed_ = true;
+            prec_ -= exp_;
+        }
         if (!alternate_ || fp_fmt == fmt_flags::none) {  // trim trailing zeroes
             if (n_digs < prec_) {
-                prec_ -= n_digs, n_digs = 0;
-                while (*(p - 1) == '0' && prec_ > 0) { --p, --prec_; }
+                prec_ -= n_digs;
+                n_digs = 0;
+                while (*(p - 1) == '0' && prec_ > 0) {
+                    --p;
+                    --prec_;
+                }
             } else {
-                n_digs -= prec_, prec_ = 0;
+                n_digs -= prec_;
+                prec_ = 0;
             }
         }
     }

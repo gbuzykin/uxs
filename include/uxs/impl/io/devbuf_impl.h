@@ -188,7 +188,8 @@ int write_all(iodevice* dev, const void* data, std::size_t sz) {
         const int result = dev->write(data, sz, chunk_sz);
         if (result < 0) { return result; }
         if (sz && !chunk_sz) { return -1; }
-        data = static_cast<const std::uint8_t*>(data) + chunk_sz, sz -= chunk_sz;
+        data = static_cast<const std::uint8_t*>(data) + chunk_sz;
+        sz -= chunk_sz;
     } while (sz);
     return 0;
 }
@@ -201,7 +202,8 @@ int read_at_least_one(iodevice* dev, void* data, std::size_t sz, std::size_t& n_
         const int result = dev->read(data, sz, chunk_sz);
         if (result < 0) { return result; }
         if (!chunk_sz) { break; }
-        data = static_cast<std::uint8_t*>(data) + chunk_sz, n_read += chunk_sz;
+        data = static_cast<std::uint8_t*>(data) + chunk_sz;
+        n_read += chunk_sz;
         sz = n_read & (sizeof(CharT) - 1);
     } while (sz);
     n_read /= sizeof(CharT);
@@ -421,12 +423,15 @@ int basic_devbuf<CharT, Alloc>::underflow() {
         std::size_t sz = buf_->sz;
         char_type* p = buf_->data();
         if (!!(buf_->flags & detail::devbuf_impl_flags::pending_cr)) {
-            *p++ = '\r', --sz, buf_->flags &= ~detail::devbuf_impl_flags::pending_cr;
+            *p++ = '\r';
+            --sz;
+            buf_->flags &= ~detail::devbuf_impl_flags::pending_cr;
         }
         if ((result = read_buf(p, sz, n_read)) < 0) { return result; }
         n_read = remove_crlf(buf_->data(), static_cast<std::size_t>(p - buf_->data()) + n_read);
         if (n_read && buf_->data()[n_read - 1] == '\r') {
-            --n_read, buf_->flags |= detail::devbuf_impl_flags::pending_cr;
+            --n_read;
+            buf_->flags |= detail::devbuf_impl_flags::pending_cr;
         }
     } else if ((result = read_buf(buf_->data(), buf_->sz, n_read)) < 0) {
         return result;
