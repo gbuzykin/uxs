@@ -14,12 +14,12 @@ struct stdfile_buffers {
     static stdfile_buffers& instance();
     stdfile_buffers()
         : out(file_desc_t(::GetStdHandle(STD_OUTPUT_HANDLE)),
-              iomode::out | iomode::append | iomode::cr_lf | iomode::ctrl_esc),
+              iomode::out | iomode::append | iomode::cr_lf | iomode::parse_ctrl_esc),
           in(file_desc_t(::GetStdHandle(STD_INPUT_HANDLE)), iomode::in | iomode::cr_lf, &out),
           log(file_desc_t(::GetStdHandle(STD_ERROR_HANDLE)),
-              iomode::out | iomode::append | iomode::cr_lf | iomode::ctrl_esc, &out),
+              iomode::out | iomode::append | iomode::cr_lf | iomode::parse_ctrl_esc, &out),
           err(file_desc_t(::GetStdHandle(STD_ERROR_HANDLE)),
-              iomode::out | iomode::append | iomode::cr_lf | iomode::ctrl_esc, &log),
+              iomode::out | iomode::append | iomode::cr_lf | iomode::parse_ctrl_esc, &log),
           prev_cp(::GetConsoleCP()), prev_output_cp(::GetConsoleOutputCP()) {
         ::SetConsoleCP(CP_UTF8);
         ::SetConsoleOutputCP(CP_UTF8);

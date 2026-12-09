@@ -3,6 +3,7 @@
 #include "utility.h"
 
 namespace uxs {
+
 namespace detail {
 struct char_tbl_t {
     enum class bits : std::uint8_t {
@@ -113,7 +114,6 @@ struct char_tbl_t {
         return !(ch & ~0xff) && (flags()[static_cast<std::uint8_t>(ch)] & b);
     }
 };  // namespace detail
-
 }  // namespace detail
 
 struct dig_v {

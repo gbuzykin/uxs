@@ -82,7 +82,7 @@ void ziparch::close() noexcept {
 
 template<>
 UXS_EXPORT std::int64_t ziparch::add_file(const char* fname, const void* data, std::size_t sz,
-                                          zipfile_compression compr, unsigned level) {
+                                          zipfile_compression compression, unsigned level) {
     if (!zip_) { return -1; }
     zip_t* zip = static_cast<zip_t*>(zip_);
     zip_source_t* source = ::zip_source_buffer_create(nullptr, 0, 0, nullptr);
@@ -93,8 +93,9 @@ UXS_EXPORT std::int64_t ziparch::add_file(const char* fname, const void* data, s
         ::zip_source_free(source);
         return -1;
     }
-    if (compr != zipfile_compression::deflate || level != 0) {
-        ::zip_set_file_compression(zip, index, compr == zipfile_compression::store ? ZIP_CM_STORE : ZIP_CM_DEFLATE,
+    if (compression != zipfile_compression::deflate || level != 0) {
+        ::zip_set_file_compression(zip, index,
+                                   compression == zipfile_compression::store ? ZIP_CM_STORE : ZIP_CM_DEFLATE,
                                    static_cast<zip_uint32_t>(level));
     }
     return index;
@@ -140,7 +141,7 @@ void ziparch::close() noexcept {}
 
 template<>
 UXS_EXPORT std::int64_t ziparch::add_file(const char* /*fname*/, const void* /*data*/, std::size_t /*sz*/,
-                                          zipfile_compression /*compr*/, unsigned /*level*/) {
+                                          zipfile_compression /*compression*/, unsigned /*level*/) {
     return -1;
 }
 
@@ -162,12 +163,12 @@ bool ziparch::open(const NameCharT* name, iomode mode) {
 }
 
 template<typename NameCharT>
-std::int64_t ziparch::add_file(const NameCharT* fname, const void* data, std::size_t sz, zipfile_compression compr,
-                               unsigned level) {
+std::int64_t ziparch::add_file(const NameCharT* fname, const void* data, std::size_t sz,
+                               zipfile_compression compression, unsigned level) {
     dynbuffer fname_buf;
     utf_string_adapter<char>{}.append(fname_buf, fname);
     fname_buf += '\0';
-    return add_file(fname_buf.data(), data, sz, compr, level);
+    return add_file(fname_buf.data(), data, sz, compression, level);
 }
 
 template<typename NameCharT>
@@ -179,8 +180,8 @@ bool ziparch::stat_file(const NameCharT* fname, zipfile_info& info) const {
 }
 
 #define UXS_ZIPARCH_INSTANTIATE_IMPLEMENTATION(char_type) \
-    template UXS_EXPORT bool ziparch::open(const char_type* name, iomode mode); \
-    template UXS_EXPORT std::int64_t ziparch::add_file(const char_type* fname, const void* data, std::size_t sz, \
-                                                       zipfile_compression compr, unsigned level); \
-    template UXS_EXPORT bool ziparch::stat_file(const char_type* fname, zipfile_info& info) const
+    template UXS_EXPORT bool ziparch::open(const char_type*, iomode); \
+    template UXS_EXPORT std::int64_t ziparch::add_file(const char_type*, const void*, std::size_t, \
+                                                       zipfile_compression, unsigned); \
+    template UXS_EXPORT bool ziparch::stat_file(const char_type*, zipfile_info&) const
 UXS_ZIPARCH_INSTANTIATE_IMPLEMENTATION(wchar_t);

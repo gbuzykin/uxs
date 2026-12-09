@@ -16,15 +16,15 @@ struct char_finder {
     using iterator = typename std::basic_string_view<char_type, CharTraits>::const_iterator;
     char_type ch;
     explicit UXS_CONSTEXPR char_finder(char_type ch) : ch(ch) {}
-    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator begin, iterator end) const {
-        for (; begin != end; ++begin) {
-            if (CharTraits::eq(*begin, '\\')) {
-                if (++begin == end) { break; }
-            } else if (CharTraits::eq(*begin, ch)) {
-                return std::make_pair(begin, begin + 1);
+    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator first, iterator last) const {
+        for (; first != last; ++first) {
+            if (CharTraits::eq(*first, '\\')) {
+                if (++first == last) { break; }
+            } else if (CharTraits::eq(*first, ch)) {
+                return std::make_pair(first, first + 1);
             }
         }
-        return std::make_pair(end, end);
+        return std::make_pair(last, last);
     }
 };
 
@@ -35,15 +35,15 @@ struct reverse_char_finder {
     using iterator = typename std::basic_string_view<char_type, CharTraits>::const_iterator;
     char_type ch;
     explicit UXS_CONSTEXPR reverse_char_finder(char_type ch) : ch(ch) {}
-    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator begin, iterator end) const {
-        while (begin != end) {
-            --end;
-            if (begin != end && CharTraits::eq(*(end - 1), '\\')) {
-            } else if (CharTraits::eq(*end, ch)) {
-                return std::make_pair(end, end + 1);
+    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator first, iterator last) const {
+        while (first != last) {
+            --last;
+            if (first != last && CharTraits::eq(*(last - 1), '\\')) {
+            } else if (CharTraits::eq(*last, ch)) {
+                return std::make_pair(last, last + 1);
             }
         }
-        return std::make_pair(begin, begin);
+        return std::make_pair(first, first);
     }
 };
 
@@ -54,15 +54,17 @@ struct string_finder {
     using iterator = typename std::basic_string_view<char_type, CharTraits>::const_iterator;
     std::basic_string_view<char_type, CharTraits> s;
     explicit UXS_CONSTEXPR string_finder(std::basic_string_view<char_type, CharTraits> s) : s(s) {}
-    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator begin, iterator end) const {
-        if (static_cast<std::size_t>(end - begin) < s.size()) { return std::make_pair(end, end); }
-        if (!s.size()) { return std::make_pair(begin, begin); }
-        for (iterator last = end - s.size() + 1; begin != last; ++begin) {
-            if (std::equal(s.begin(), s.end(), begin, CharTraits::eq)) {
-                return std::make_pair(begin, begin + s.size());
+    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator first, iterator last) const {
+        if (static_cast<std::size_t>(last - first) < s.size()) { return std::make_pair(last, last); }
+        if (s.empty()) { return std::make_pair(first, first); }
+        const iterator last0 = last;
+        last -= s.size() - 1;
+        for (; first != last; ++first) {
+            if (std::equal(s.begin(), s.end(), first, CharTraits::eq)) {
+                return std::make_pair(first, first + s.size());
             }
         }
-        return std::make_pair(end, end);
+        return std::make_pair(last0, last0);
     }
 };
 
@@ -73,15 +75,16 @@ struct reverse_string_finder {
     using iterator = typename std::basic_string_view<char_type, CharTraits>::const_iterator;
     std::basic_string_view<char_type, CharTraits> s;
     explicit UXS_CONSTEXPR reverse_string_finder(std::basic_string_view<char_type, CharTraits> s) : s(s) {}
-    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator begin, iterator end) const {
-        if (static_cast<std::size_t>(end - begin) < s.size()) { return std::make_pair(begin, begin); }
-        if (!s.size()) { return std::make_pair(end, end); }
-        for (end -= s.size() - 1; begin != end; --end) {
-            if (std::equal(s.begin(), s.end(), end - 1, CharTraits::eq)) {
-                return std::make_pair(end - 1, end - 1 + s.size());
+    UXS_CONSTEXPR std::pair<iterator, iterator> operator()(iterator first, iterator last) const {
+        if (static_cast<std::size_t>(last - first) < s.size()) { return std::make_pair(first, first); }
+        if (s.empty()) { return std::make_pair(last, last); }
+        last -= s.size() - 1;
+        for (; first != last; --last) {
+            if (std::equal(s.begin(), s.end(), last - 1, CharTraits::eq)) {
+                return std::make_pair(last - 1, last - 1 + s.size());
             }
         }
-        return std::make_pair(begin, begin);
+        return std::make_pair(first, first);
     }
 };
 

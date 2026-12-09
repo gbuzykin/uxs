@@ -87,7 +87,8 @@ class ziparch {
 
     template<typename NameCharT>
     UXS_EXPORT std::int64_t add_file(const NameCharT* fname, const void* data, std::size_t sz,
-                                     zipfile_compression compr = zipfile_compression::deflate, unsigned level = 0);
+                                     zipfile_compression compression = zipfile_compression::deflate,
+                                     unsigned level = 0);
 
     template<typename NameCharT>
     UXS_EXPORT bool stat_file(const NameCharT* fname, zipfile_info& info) const;

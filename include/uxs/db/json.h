@@ -85,15 +85,15 @@ loop:
         if (comma || tt != token_t::array_close) {
             while (true) {
                 arr_item_fn();
-                const auto ret = value_checked_fn(tt, lval);
-                if (ret == parse_step::into) {
+                const auto action = value_checked_fn(tt, lval);
+                if (action == parse_step::into) {
                     if (tt < token_t::null_value) {
                         stack.push_back(token_t::array);
                         current_tt = tt;
                         comma = false;
                         goto loop;
                     }
-                } else if (ret == parse_step::stop) {
+                } else if (action == parse_step::stop) {
                     return;
                 }
                 tt = lexer.lex(lval);
@@ -108,15 +108,15 @@ loop:
             obj_item_fn(lval);
             if (lexer.lex(lval) != token_t::colon) { detail::report_error(lexer.ln, "expected `:`"); }
             tt = lexer.lex(lval);
-            const auto ret = value_checked_fn(tt, lval);
-            if (ret == parse_step::into) {
+            const auto action = value_checked_fn(tt, lval);
+            if (action == parse_step::into) {
                 if (tt < token_t::null_value) {
                     stack.push_back(token_t::object);
                     current_tt = tt;
                     comma = false;
                     goto loop;
                 }
-            } else if (ret == parse_step::stop) {
+            } else if (action == parse_step::stop) {
                 return;
             }
             tt = lexer.lex(lval);

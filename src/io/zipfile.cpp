@@ -60,10 +60,11 @@ void zipfile::close() noexcept {
             (index = ::zip_file_add(zip, wr_desc->fname.c_str(), source, ZIP_FL_ENC_UTF_8)) < 0) {
             ::zip_source_free(source);
         }
-        if (index >= 0 && (wr_desc->zip_compr != zipfile_compression::deflate || wr_desc->zip_compr_level != 0)) {
-            ::zip_set_file_compression(zip, index,
-                                       wr_desc->zip_compr == zipfile_compression::store ? ZIP_CM_STORE : ZIP_CM_DEFLATE,
-                                       static_cast<zip_uint32_t>(wr_desc->zip_compr_level));
+        if (index >= 0 &&
+            (wr_desc->zip_compression != zipfile_compression::deflate || wr_desc->zip_compression_level != 0)) {
+            ::zip_set_file_compression(
+                zip, index, wr_desc->zip_compression == zipfile_compression::store ? ZIP_CM_STORE : ZIP_CM_DEFLATE,
+                static_cast<zip_uint32_t>(wr_desc->zip_compression_level));
         }
         delete wr_desc;
     } else {
@@ -115,15 +116,15 @@ bool zipfile::open(ziparch& arch, const NameCharT* fname, iomode mode) {
     return open(arch, fname_buf.data(), mode);
 }
 
-void zipfile::set_compression(zipfile_compression compr, unsigned level) {
+void zipfile::set_compression(zipfile_compression compression, unsigned level) {
     if (!zip_fdesc_) { return; }
     if (!!(mode_ & iomode::out)) {
         writing_desc_t* wr_desc = static_cast<writing_desc_t*>(zip_fdesc_);
-        wr_desc->zip_compr = compr;
-        wr_desc->zip_compr_level = level;
+        wr_desc->zip_compression = compression;
+        wr_desc->zip_compression_level = level;
     }
 }
 
 #define UXS_ZIPFILE_INSTANTIATE_IMPLEMENTATION(char_type) \
-    template UXS_EXPORT bool zipfile::open(ziparch& arch, const char_type* fname, iomode mode)
+    template UXS_EXPORT bool zipfile::open(ziparch&, const char_type*, iomode)
 UXS_ZIPFILE_INSTANTIATE_IMPLEMENTATION(wchar_t);

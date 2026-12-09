@@ -51,9 +51,9 @@ class basic_filebuf : public basic_devbuf<CharT> {
     template<typename NameCharT>
     bool open(const NameCharT* fname, iomode mode) {
         this->freebuf();
-        const bool res = file_.open(fname, mode);
-        if (res) { this->initbuf(mode); }
-        return res;
+        const bool result = file_.open(fname, mode);
+        if (result) { this->initbuf(mode); }
+        return result;
     }
 
     template<typename NameCharT>
