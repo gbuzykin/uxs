@@ -56,6 +56,8 @@ class dynarray_base : protected std::allocator_traits<Alloc>::template rebind_al
     using reverse_iterator = std::reverse_iterator<iterator>;
     using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
+    ~dynarray_base() { tidy(); }
+
     void assign(size_type count, const value_type& val);
 
     void assign(std::initializer_list<value_type> init_list) {
@@ -66,8 +68,6 @@ class dynarray_base : protected std::allocator_traits<Alloc>::template rebind_al
     void assign(InputIt first, InputIt last) {
         assign_range_dispatch(first, last, est::is_random_access_iterator<InputIt>());
     }
-
-    ~dynarray_base() { tidy(); }
 
     bool empty() const noexcept { return data_ == endp_; }
     size_type size() const noexcept { return static_cast<size_type>(endp_ - data_); }

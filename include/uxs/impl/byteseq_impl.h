@@ -33,16 +33,16 @@ std::uint32_t basic_byteseq<Alloc>::calc_crc32() const noexcept {
 }
 
 template<typename Alloc>
-basic_byteseq<Alloc>& basic_byteseq<Alloc>::assign(const basic_byteseq& other) {
-    return assign(other.size_, [&other](est::span<std::uint8_t> dst) {
+void basic_byteseq<Alloc>::assign(const basic_byteseq& other) {
+    assign(other.size_, [&other](est::span<std::uint8_t> dst) {
         other.copy_to_flat(dst);
         return dst.size();
     });
 }
 
 template<typename Alloc>
-basic_byteseq<Alloc>& basic_byteseq<Alloc>::assign(est::span<const std::uint8_t> v) {
-    return assign(v.size(), [v](est::span<std::uint8_t> dst) {
+void basic_byteseq<Alloc>::assign(est::span<const std::uint8_t> v) {
+    assign(v.size(), [v](est::span<std::uint8_t> dst) {
         std::memcpy(dst.data(), v.data(), dst.size());
         return dst.size();
     });

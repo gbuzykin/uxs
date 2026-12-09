@@ -52,19 +52,23 @@ class basic_byteseq : protected std::allocator_traits<Alloc>::template rebind_al
     explicit basic_byteseq(est::span<const std::uint8_t> v) : alloc_type() { assign(v); }
     explicit basic_byteseq(const Alloc& al) noexcept : alloc_type(al) {}
     basic_byteseq(const Alloc& al, est::span<const std::uint8_t> v) : alloc_type(al) { assign(v); }
+
+    ~basic_byteseq() {
+        if (head_ != nullptr) { tidy(); }
+    }
+
     basic_byteseq(const basic_byteseq& other) : alloc_type(other) { assign(other); }
+
     basic_byteseq(basic_byteseq&& other) noexcept
         : alloc_type(std::move(static_cast<alloc_type&>(other))), size_(other.size_), head_(other.head_) {
         other.size_ = 0;
         other.head_ = nullptr;
     }
-    ~basic_byteseq() {
-        if (head_ != nullptr) { tidy(); }
-    }
 
     basic_byteseq& operator=(const basic_byteseq& other) {
         if (&other == this) { return *this; }
-        return assign(other);
+        assign(other);
+        return *this;
     }
 
     basic_byteseq& operator=(basic_byteseq&& other) noexcept {
@@ -93,13 +97,12 @@ class basic_byteseq : protected std::allocator_traits<Alloc>::template rebind_al
     }
 
     template<typename FillFn>
-    basic_byteseq& assign(std::size_t max_size, FillFn&& fn) {
+    void assign(std::size_t max_size, FillFn&& fn) {
         clear_and_reserve(max_size);
         if (head_ != nullptr) {
             size_ = fn(est::as_span(head_->data(), max_size));
             head_->endp = head_->data() + size_;
         }
-        return *this;
     }
 
     template<typename ScanFn>
@@ -114,7 +117,7 @@ class basic_byteseq : protected std::allocator_traits<Alloc>::template rebind_al
         } while (count != 0 && chunk != head_->next);
     }
 
-    UXS_EXPORT basic_byteseq& assign(est::span<const std::uint8_t> v);
+    UXS_EXPORT void assign(est::span<const std::uint8_t> v);
     UXS_EXPORT void copy_to_flat(est::span<std::uint8_t> dst) const;
 
     UXS_EXPORT void resize(std::size_t count);
@@ -134,7 +137,7 @@ class basic_byteseq : protected std::allocator_traits<Alloc>::template rebind_al
     std::size_t size_ = 0;
     chunk_t* head_ = nullptr;
 
-    UXS_EXPORT basic_byteseq& assign(const basic_byteseq& other);
+    UXS_EXPORT void assign(const basic_byteseq& other);
     UXS_EXPORT void tidy() noexcept;
     UXS_EXPORT void delete_chunks() noexcept;
     UXS_EXPORT void clear_and_reserve(std::size_t capacity);

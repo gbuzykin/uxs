@@ -1579,6 +1579,12 @@ class basic_value : protected std::allocator_traits<Alloc>::template rebind_allo
         ref();
     }
 
+    basic_value(basic_value&& other) noexcept
+        : alloc_type(std::move(static_cast<alloc_type&>(other))), type_(other.type_), value_(other.value_) {
+        other.type_ = dtype::null;
+        other.value_.null = nullptr;
+    }
+
     basic_value& operator=(const basic_value& other) noexcept {
         if (&other == this) { return *this; }
         unref();
@@ -1587,12 +1593,6 @@ class basic_value : protected std::allocator_traits<Alloc>::template rebind_allo
         value_ = other.value_;
         ref();
         return *this;
-    }
-
-    basic_value(basic_value&& other) noexcept
-        : alloc_type(std::move(static_cast<alloc_type&>(other))), type_(other.type_), value_(other.value_) {
-        other.type_ = dtype::null;
-        other.value_.null = nullptr;
     }
 
     basic_value& operator=(basic_value&& other) noexcept {

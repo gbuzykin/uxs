@@ -11,15 +11,19 @@ basic_oflatbuf<CharT, Alloc>::~basic_oflatbuf() {
 
 template<typename CharT, typename Alloc>
 basic_oflatbuf<CharT, Alloc>::basic_oflatbuf(basic_oflatbuf&& other) noexcept
-    : alloc_type(std::move(other)), basic_iobuf<CharT>(std::move(other)), size_(other.size_) {}
+    : alloc_type(std::move(static_cast<alloc_type&>(other))),
+      basic_iobuf<CharT>(std::move(static_cast<basic_iobuf<CharT>&>(other))), size_(other.size_) {
+    other.size_ = 0;
+}
 
 template<typename CharT, typename Alloc>
 basic_oflatbuf<CharT, Alloc>& basic_oflatbuf<CharT, Alloc>::operator=(basic_oflatbuf&& other) noexcept {
     if (&other == this) { return *this; }
     if (this->first() != nullptr) { alloc_traits::deallocate(*this, this->first(), this->capacity()); }
-    alloc_type::operator=(std::move(other));
-    basic_iobuf<CharT>::operator=(std::move(other));
+    alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
+    basic_iobuf<CharT>::operator=(std::move(static_cast<basic_iobuf<CharT>&>(other)));
     size_ = other.size_;
+    other.size_ = 0;
     return *this;
 }
 

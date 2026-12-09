@@ -213,13 +213,15 @@ class variant {
         if (vtable_) { vtable_->construct_default(&data_); }
     }
 
-    variant(const variant& v) : vtable_(v.vtable_) {
-        if (vtable_) { vtable_->construct_copy(&data_, &v.data_); }
+    variant(const variant& other) : vtable_(other.vtable_) {
+        if (vtable_) { vtable_->construct_copy(&data_, &other.data_); }
     }
-    variant(variant&& v) noexcept : vtable_(v.vtable_) {
-        if (vtable_) { vtable_->construct_move(&data_, &v.data_); }
+
+    variant(variant&& other) noexcept : vtable_(other.vtable_) {
+        if (vtable_) { vtable_->construct_move(&data_, &other.data_); }
     }
-    UXS_EXPORT variant(variant_id_t type, const variant& v);
+
+    UXS_EXPORT variant(variant_id_t type, const variant& other);
 
     ~variant() {
         if (vtable_) { vtable_->destroy(&data_); }
@@ -241,8 +243,8 @@ class variant {
                                                              !is_variant_compatible<StrLikeTy>::value>>
     variant(const StrLikeTy& s) : variant(make_normal_string(s)) {}
 
-    UXS_EXPORT variant& operator=(const variant& v);
-    UXS_EXPORT variant& operator=(variant&& v) noexcept;
+    UXS_EXPORT variant& operator=(const variant& other);
+    UXS_EXPORT variant& operator=(variant&& other) noexcept;
 
     template<typename U, typename = std::enable_if_t<!std::is_same<std::decay_t<U>, variant>::value>>
     variant& operator=(U&& val) {
@@ -305,7 +307,7 @@ class variant {
         return convert(variant_type_impl<Ty>::type_id);
     }
 
-    UXS_EXPORT bool is_equal_to(const variant& v) const;
+    UXS_EXPORT bool is_equal_to(const variant& other) const;
 
     template<typename U, typename = std::enable_if_t<!std::is_same<U, variant>::value>>
     bool is_equal_to(const U& val) const {

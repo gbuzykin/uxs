@@ -23,12 +23,17 @@ class cow_ptr {
     explicit cow_ptr(Args&&... args) : ptr_(::new object_body_t(std::forward<Args>(args)...)) {}
 
     ~cow_ptr() { reset(nullptr); }
+
     cow_ptr(const cow_ptr& other) noexcept : ptr_(other.ref()) {}
+
+    cow_ptr(cow_ptr&& other) noexcept : ptr_(other.ptr_) { other.ptr_ = nullptr; }
+
     cow_ptr& operator=(const cow_ptr& other) noexcept {
-        if (&other != this) { reset(other.ref()); }
+        if (&other == this) { return *this; }
+        reset(other.ref());
         return *this;
     }
-    cow_ptr(cow_ptr&& other) noexcept : ptr_(other.ptr_) { other.ptr_ = nullptr; }
+
     cow_ptr& operator=(cow_ptr&& other) noexcept {
         if (&other == this) { return *this; }
         reset(other.ptr_);
@@ -38,7 +43,7 @@ class cow_ptr {
 
     explicit operator bool() const noexcept { return ptr_ != nullptr; }
 
-    void ensure_unique() {
+    void detach() {
         assert(ptr_);
         if (ptr_->ref_count > 1) { reset(::new object_body_t(ptr_->obj)); }
     }
@@ -49,7 +54,7 @@ class cow_ptr {
     }
 
     Ty& operator*() {
-        ensure_unique();
+        detach();
         return ptr_->obj;
     }
 

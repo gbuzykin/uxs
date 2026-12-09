@@ -8,14 +8,20 @@ template<typename CharT>
 basic_ibuf<CharT>::basic_ibuf(basic_ibuf&& other) noexcept
     : iostate(other), pbase_(other.pbase_), pos_(other.pos_), capacity_(other.capacity_) {
     other.pbase_ = nullptr;
+    other.pos_ = 0;
+    other.capacity_ = 0;
 }
 
 template<typename CharT>
 basic_ibuf<CharT>& basic_ibuf<CharT>::operator=(basic_ibuf&& other) noexcept {
     if (&other == this) { return *this; }
     iostate::operator=(other);
-    pbase_ = other.pbase_, pos_ = other.pos_, capacity_ = other.capacity_;
+    pbase_ = other.pbase_;
+    pos_ = other.pos_;
+    capacity_ = other.capacity_;
     other.pbase_ = nullptr;
+    other.pos_ = 0;
+    other.capacity_ = 0;
     return *this;
 }
 

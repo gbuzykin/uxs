@@ -12,6 +12,10 @@ class raii_caller {
     template<typename U>
     raii_caller(RetVal (*fn)(FormalArgs...), U&& args) : fn_(fn), args_(std::forward<U>(args)) {}
 
+    ~raii_caller() {
+        if (fn_ != nullptr) { invoke(std::make_index_sequence<std::tuple_size<ArgValueTuple>::value>()); }
+    }
+
     raii_caller(raii_caller&& other) noexcept(std::is_nothrow_move_constructible<ArgValueTuple>())
         : fn_(other.fn_), args_(std::move(other.args_)) {
         other.fn_ = nullptr;
@@ -23,10 +27,6 @@ class raii_caller {
         args_ = std::move(other.args_);
         other.fn_ = nullptr;
         return *this;
-    }
-
-    ~raii_caller() {
-        if (fn_ != nullptr) { invoke(std::make_index_sequence<std::tuple_size<ArgValueTuple>::value>()); }
     }
 
     void release() noexcept { fn_ = nullptr; }
