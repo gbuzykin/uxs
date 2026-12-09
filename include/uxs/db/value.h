@@ -1075,8 +1075,8 @@ class object_t {
 
     template<typename U>
     void append_node(alloc_type& al, U&& v) {
-        append_node(
-            *node_t::construct(al, std::get<0>(std::forward<U>(v)), value_type(std::get<1>(std::forward<U>(v)))));
+        const key_type key = std::get<0>(std::as_const(v));
+        append_node(*node_t::construct(al, key, value_type(std::get<1>(std::forward<U>(v)))));
     }
 
     void append_copy(alloc_type& al, const node_t& node) {
@@ -2076,7 +2076,7 @@ class basic_value : protected std::allocator_traits<Alloc>::template rebind_allo
 
     void extract_all(node_chain& chain) {
         if (type_ != dtype::object) { detail::report_not_an_object_error(); }
-        return value_.obj.extract_all(*this, chain);
+        value_.obj.extract_all(*this, chain);
     }
 
     // --------------------------

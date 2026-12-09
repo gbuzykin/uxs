@@ -28,13 +28,13 @@ class basic_filebuf : public basic_devbuf<CharT> {
     ~basic_filebuf() override { this->freebuf(); }
 
     basic_filebuf(basic_filebuf&& other) noexcept
-        : basic_devbuf<CharT>(std::move(static_cast<basic_devbuf<CharT>&>(other))), file_(std::move(other.file_)) {
+        : basic_devbuf<CharT>(std::move(static_cast<basic_iobuf<CharT>&>(other))), file_(std::move(other.file_)) {
         this->setdev(&file_);
     }
 
     basic_filebuf& operator=(basic_filebuf&& other) noexcept {
         if (&other == this) { return *this; }
-        basic_devbuf<CharT>::operator=(std::move(static_cast<basic_devbuf<CharT>&>(other)));
+        basic_devbuf<CharT>::operator=(std::move(static_cast<basic_iobuf<CharT>&>(other)));
         file_ = std::move(other.file_);
         this->setdev(&file_);
         return *this;

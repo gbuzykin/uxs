@@ -11,9 +11,9 @@ class basic_byteseqdev : public iodevice {
  public:
     explicit basic_byteseqdev(const basic_byteseq<Alloc>& seq) noexcept
         : iodevice(iodevcaps::rdonly | iodevcaps::mappable), seq_(&const_cast<basic_byteseq<Alloc>&>(seq)),
-          chunk_(seq_->head_ ? seq_->head_->next : nullptr) {}
+          chunk_(seq_->head_ != nullptr ? seq_->head_->next : nullptr) {}
     explicit basic_byteseqdev(basic_byteseq<Alloc>& seq) noexcept
-        : iodevice(iodevcaps::mappable), seq_(&seq), chunk_(seq_->head_ ? seq_->head_->next : nullptr) {}
+        : iodevice(iodevcaps::mappable), seq_(&seq), chunk_(seq_->head_ != nullptr ? seq_->head_->next : nullptr) {}
 
     UXS_EXPORT basic_byteseqdev(basic_byteseqdev&& other) noexcept;
     UXS_EXPORT basic_byteseqdev& operator=(basic_byteseqdev&& other) noexcept;

@@ -62,16 +62,6 @@ class UXS_EXPORT zipfile : public iodevice {
     int flush() override { return -1; }
 
  private:
-    struct writing_desc_t {
-        explicit writing_desc_t(std::string fname, void* zip_arch) noexcept
-            : fname(std::move(fname)), zip_arch(zip_arch) {}
-        std::string fname;
-        void* zip_arch = nullptr;
-        void* zip_source = nullptr;
-        zipfile_compression zip_compr = zipfile_compression::deflate;
-        unsigned zip_compr_level = 0;
-    };
-
     iomode mode_ = iomode::none;
     void* zip_fdesc_ = nullptr;
 };

@@ -192,8 +192,10 @@ void flexarray_t<Ty, Alloc>::resize(alloc_type& al, std::size_t count, const Ty&
 
 template<typename Ty, typename Alloc>
 Ty* flexarray_t<Ty, Alloc>::erase(alloc_type& al, std::size_t n_pos, std::size_t count) {
-    assert(n_pos <= size() && count <= size() - n_pos);
+    assert(n_pos <= size());
+    if (p_ == nullptr) { return nullptr; }
     Ty* pos = p_->data() + n_pos;
+    count = std::min(count, size() - n_pos);
     if (p_->ref_count == 1) {
         if (!count) { return pos; }
         std::move(pos + count, p_->endp, pos);
