@@ -11,6 +11,8 @@ basic_byteseqdev<Alloc>::basic_byteseqdev(basic_byteseqdev&& other) noexcept
     : seq_(other.seq_), chunk_(other.chunk_), pos0_(other.pos0_), pos_(other.pos_) {
     other.seq_ = nullptr;
     other.chunk_ = nullptr;
+    other.pos0_ = 0;
+    other.pos_ = 0;
 }
 
 template<typename Alloc>
@@ -18,9 +20,12 @@ basic_byteseqdev<Alloc>& basic_byteseqdev<Alloc>::operator=(basic_byteseqdev&& o
     if (&other == this) { return *this; }
     seq_ = other.seq_;
     chunk_ = other.chunk_;
-    pos0_ = other.pos0_, pos_ = other.pos_;
+    pos0_ = other.pos0_;
+    pos_ = other.pos_;
     other.seq_ = nullptr;
     other.chunk_ = nullptr;
+    other.pos0_ = 0;
+    other.pos_ = 0;
     return *this;
 }
 
@@ -29,7 +34,8 @@ void basic_byteseqdev<Alloc>::clear() noexcept {
     if (!seq_ || !!(this->caps() & iodevcaps::rdonly)) { return; }
     seq_->clear();
     chunk_ = seq_->head_;
-    pos0_ = pos_ = 0;
+    pos0_ = 0;
+    pos_ = 0;
 }
 
 template<typename Alloc>
