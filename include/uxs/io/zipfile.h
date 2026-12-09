@@ -23,10 +23,17 @@ class UXS_EXPORT zipfile : public iodevice {
     zipfile(ziparch& arch, std::uint64_t index, const char* mode) { open(arch, index, mode); }
 
     ~zipfile() override { close(); }
-    zipfile(zipfile&& other) noexcept : mode_(other.mode_), zip_fdesc_(other.zip_fdesc_) { other.zip_fdesc_ = nullptr; }
+
+    zipfile(zipfile&& other) noexcept : mode_(other.mode_), zip_fdesc_(other.zip_fdesc_) {
+        other.mode_ = iomode::none;
+        other.zip_fdesc_ = nullptr;
+    }
+
     zipfile& operator=(zipfile&& other) noexcept {
         if (&other == this) { return *this; }
-        mode_ = other.mode_, zip_fdesc_ = other.zip_fdesc_;
+        mode_ = other.mode_;
+        zip_fdesc_ = other.zip_fdesc_;
+        other.mode_ = iomode::none;
         other.zip_fdesc_ = nullptr;
         return *this;
     }
