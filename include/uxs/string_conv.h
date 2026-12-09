@@ -12,9 +12,9 @@ struct fp_traits;
 template<typename TyTo, typename TyFrom>
 TyTo bit_cast(const TyFrom& v) noexcept {
     static_assert(sizeof(TyTo) == sizeof(TyFrom), "bad bit cast");
-    TyTo ret;
-    std::memcpy(&ret, &v, sizeof(TyFrom));
-    return ret;
+    TyTo result;
+    std::memcpy(&result, &v, sizeof(TyFrom));
+    return result;
 }
 
 template<>
@@ -157,13 +157,13 @@ template<typename CharT>
 UXS_EXPORT unsigned fmt_index(CharT* p, std::size_t index);
 
 template<typename CharT>
-UXS_EXPORT void fmt_boolean(basic_membuffer<CharT>& out, bool val, fmt_opts fmt = {}, locale_ref loc = {});
+UXS_EXPORT void fmt_boolean(basic_membuffer<CharT>& out, bool val, fmt_opts opts = {}, locale_ref loc = {});
 
 template<typename CharT, typename Ty>
 UXS_EXPORT void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed);
 
 template<typename CharT, typename Ty>
-UXS_EXPORT void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts fmt,
+UXS_EXPORT void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
                                    locale_ref loc = {});
 
 template<typename CharT>
@@ -172,7 +172,7 @@ UXS_EXPORT void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64,
 
 template<typename CharT>
 UXS_EXPORT void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned bpm, int exp_max,
-                                 fmt_opts fmt, locale_ref loc = {});
+                                 fmt_opts opts, locale_ref loc = {});
 
 template<typename StrTy, typename Ty, typename... Opts>
 void fmt_integer(StrTy& out, Ty val, Opts&&... opts) {
@@ -191,10 +191,10 @@ void fmt_float(StrTy& out, Ty val, Opts&&... opts) {
 }
 
 template<typename CharT>
-UXS_EXPORT void fmt_character(basic_membuffer<CharT>& out, char32_t val, fmt_opts fmt = {}, locale_ref loc = {});
+UXS_EXPORT void fmt_character(basic_membuffer<CharT>& out, char32_t val, fmt_opts opts = {}, locale_ref loc = {});
 
 template<typename CharT>
-UXS_EXPORT void fmt_string(basic_membuffer<CharT>& out, std::basic_string_view<CharT> val, fmt_opts fmt = {},
+UXS_EXPORT void fmt_string(basic_membuffer<CharT>& out, std::basic_string_view<CharT> val, fmt_opts opts = {},
                            locale_ref loc = {});
 
 }  // namespace sconv
@@ -242,15 +242,15 @@ void to_string_append(StrTy& out, const Ty& val) {
 
 template<typename StrTy, typename Ty,
          typename = std::enable_if_t<is_to_string_convertible<Ty, typename StrTy::value_type, fmt_opts>::value>>
-void to_string_append(StrTy& out, const Ty& val, fmt_opts fmt) {
-    to_string_impl<Ty, typename StrTy::value_type>{}(out, val, fmt);
+void to_string_append(StrTy& out, const Ty& val, fmt_opts opts) {
+    to_string_impl<Ty, typename StrTy::value_type>{}(out, val, opts);
 }
 
 template<
     typename StrTy, typename Ty,
     typename = std::enable_if_t<is_to_string_convertible<Ty, typename StrTy::value_type, fmt_opts, locale_ref>::value>>
-void to_string_append(StrTy& out, const std::locale& loc, const Ty& val, fmt_opts fmt) {
-    to_string_impl<Ty, typename StrTy::value_type>{}(out, val, fmt, locale_ref(loc));
+void to_string_append(StrTy& out, const std::locale& loc, const Ty& val, fmt_opts opts) {
+    to_string_impl<Ty, typename StrTy::value_type>{}(out, val, opts, locale_ref(loc));
 }
 
 // ---- to_string
@@ -263,16 +263,16 @@ std::basic_string<CharT> to_string(const Ty& val) {
 }
 
 template<typename CharT = char, typename Ty>
-std::basic_string<CharT> to_string(const Ty& val, fmt_opts fmt) {
+std::basic_string<CharT> to_string(const Ty& val, fmt_opts opts) {
     basic_dynbuffer<CharT> buf;
-    to_string_append(buf, val, fmt);
+    to_string_append(buf, val, opts);
     return std::basic_string<CharT>(buf.data(), buf.size());
 }
 
 template<typename CharT = char, typename Ty>
-std::basic_string<CharT> to_string(const std::locale& loc, const Ty& val, fmt_opts fmt) {
+std::basic_string<CharT> to_string(const std::locale& loc, const Ty& val, fmt_opts opts) {
     basic_dynbuffer<CharT> buf;
-    to_string_append(buf, loc, val, fmt);
+    to_string_append(buf, loc, val, opts);
     return std::basic_string<CharT>(buf.data(), buf.size());
 }
 
@@ -286,16 +286,16 @@ CharT* to_chars(CharT* p, const Ty& val) {
 }
 
 template<typename CharT, typename Ty>
-CharT* to_chars(CharT* p, const Ty& val, fmt_opts fmt) {
+CharT* to_chars(CharT* p, const Ty& val, fmt_opts opts) {
     basic_membuffer<CharT> buf(p);
-    to_string_append(buf, val, fmt);
+    to_string_append(buf, val, opts);
     return buf.endp();
 }
 
 template<typename CharT, typename Ty>
-CharT* to_chars(CharT* p, const std::locale& loc, const Ty& val, fmt_opts fmt) {
+CharT* to_chars(CharT* p, const std::locale& loc, const Ty& val, fmt_opts opts) {
     basic_membuffer<CharT> buf(p);
-    to_string_append(buf, loc, val, fmt);
+    to_string_append(buf, loc, val, opts);
     return buf.endp();
 }
 
@@ -315,16 +315,16 @@ chars_to_n_result<CharT> to_chars_n(CharT* p, std::size_t n, const Ty& val) {
 }
 
 template<typename CharT, typename Ty>
-chars_to_n_result<CharT> to_chars_n(CharT* p, std::size_t n, const Ty& val, fmt_opts fmt) {
+chars_to_n_result<CharT> to_chars_n(CharT* p, std::size_t n, const Ty& val, fmt_opts opts) {
     basic_membuffer_with_size_tracker<CharT> buf(p, n);
-    to_string_append(buf, val, fmt);
+    to_string_append(buf, val, opts);
     return {buf.endp(), buf.tracked_size()};
 }
 
 template<typename CharT, typename Ty>
-chars_to_n_result<CharT> to_chars_n(CharT* p, std::size_t n, const std::locale& loc, const Ty& val, fmt_opts fmt) {
+chars_to_n_result<CharT> to_chars_n(CharT* p, std::size_t n, const std::locale& loc, const Ty& val, fmt_opts opts) {
     basic_membuffer_with_size_tracker<CharT> buf(p, n);
-    to_string_append(buf, loc, val, fmt);
+    to_string_append(buf, loc, val, opts);
     return {buf.endp(), buf.tracked_size()};
 }
 

@@ -125,9 +125,9 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_compressed(unsigned level) const
             zstr.avail_in = static_cast<uInt>(std::min<std::size_t>(chunk->endp - zstr.next_in, max_avail_count));
             zstr.avail_out = static_cast<uInt>(seq.head_->boundary - zstr.next_out);
 
-            const int ret = ::deflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
-            if (ret != Z_OK) {
-                if (::deflateEnd(&zstr) == Z_OK && ret == Z_STREAM_END) {
+            const int result = ::deflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
+            if (result != Z_OK) {
+                if (::deflateEnd(&zstr) == Z_OK && result == Z_STREAM_END) {
                     seq.head_->endp = zstr.next_out;
                     seq.size_ += seq.head_->size();
                     return seq;
@@ -173,9 +173,9 @@ basic_byteseq<Alloc> basic_byteseq<Alloc>::make_uncompressed() const {
             zstr.avail_in = static_cast<uInt>(std::min<std::size_t>(chunk->endp - zstr.next_in, max_avail_count));
             zstr.avail_out = static_cast<uInt>(seq.head_->boundary - zstr.next_out);
 
-            const int ret = ::inflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
-            if (ret != Z_OK) {
-                if (::inflateEnd(&zstr) == Z_OK && ret == Z_STREAM_END) {
+            const int result = ::inflate(&zstr, zstr.avail_in != 0 ? Z_NO_FLUSH : Z_FINISH);
+            if (result != Z_OK) {
+                if (::inflateEnd(&zstr) == Z_OK && result == Z_STREAM_END) {
                     seq.head_->endp = zstr.next_out;
                     seq.size_ += seq.head_->size();
                     return seq;

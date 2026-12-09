@@ -45,14 +45,14 @@ struct fp_m64_t {
 
 #if UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && defined(_MSC_VER) && defined(_M_X64)
 UXS_FORCE_INLINE unsigned ulog2(std::uint32_t x) {
-    unsigned long ret;
-    _BitScanReverse(&ret, x | 1);
-    return ret;
+    unsigned long result;
+    _BitScanReverse(&result, x | 1);
+    return result;
 }
 UXS_FORCE_INLINE unsigned ulog2(std::uint64_t x) {
-    unsigned long ret;
-    _BitScanReverse64(&ret, x | 1);
-    return ret;
+    unsigned long result;
+    _BitScanReverse64(&result, x | 1);
+    return result;
 }
 #elif UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && defined(__GNUC__) && defined(__x86_64__)
 UXS_FORCE_INLINE unsigned ulog2(std::uint32_t x) { return __builtin_clz(x | 1) ^ 31; }
@@ -296,24 +296,24 @@ struct numeric_prefix {
 };
 
 template<typename CharT, typename PrintFn, typename... Args>
-void adjust_numeric(basic_membuffer<CharT>& out, PrintFn&& fn, unsigned len, numeric_prefix prefix, fmt_opts fmt,
+void adjust_numeric(basic_membuffer<CharT>& out, PrintFn&& fn, unsigned len, numeric_prefix prefix, fmt_opts opts,
                     Args&&... args) {
-    unsigned left = fmt.width - len;
+    unsigned left = opts.width - len;
     unsigned right = left;
-    if ((fmt.flags & fmt_flags::adjust_field) == fmt_flags::left) {
+    if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::left) {
         left = 0;
-    } else if ((fmt.flags & fmt_flags::adjust_field) == fmt_flags::internal) {
+    } else if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::internal) {
         left >>= 1, right -= left;
-    } else if ((fmt.flags & fmt_flags::adjust_field) == fmt_flags::right || !(fmt.flags & fmt_flags::leading_zeroes)) {
+    } else if ((opts.flags & fmt_flags::adjust_field) == fmt_flags::right || !(opts.flags & fmt_flags::leading_zeroes)) {
         right = 0;
     } else {
         prefix.print(std::back_inserter(out));
         out.append(left, '0');
         return fn(len - prefix.len, numeric_prefix{}, std::forward<Args>(args)...);
     }
-    out.append(left, fmt.fill);
+    out.append(left, opts.fill);
     fn(len, prefix, std::forward<Args>(args)...);
-    out.append(right, fmt.fill);
+    out.append(right, opts.fill);
 }
 
 template<typename CharT>
@@ -383,34 +383,34 @@ void fmt_gen_bin_with_grouping(CharT* p, Ty val, unsigned pos, const grouping_t<
 }
 
 template<typename CharT, typename Ty>
-void fmt_bin(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts fmt, locale_ref loc) {
+void fmt_bin(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts, locale_ref loc) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
     if (is_signed && (val & sign_bit)) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
         prefix.push_back('+');
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
         prefix.push_back(' ');
     }
-    if (!!(fmt.flags & fmt_flags::alternate)) {
+    if (!!(opts.flags & fmt_flags::alternate)) {
         prefix.push_back('0');
-        prefix.push_back(!!(fmt.flags & fmt_flags::uppercase) ? 'B' : 'b');
+        prefix.push_back(!!(opts.flags & fmt_flags::uppercase) ? 'B' : 'b');
     }
     unsigned len = 1 + ulog2(val) + prefix.len;
-    if (!!(fmt.flags & fmt_flags::localize)) {
+    if (!!(opts.flags & fmt_flags::localize)) {
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
             const auto fn = make_print_functor<CharT>(out, val, fmt_gen_bin_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt, grouping) : fn(len, prefix, grouping);
+            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
         }
     }
     const auto fn = make_print_functor<CharT>(out, val, fmt_gen_bin<CharT, Ty>);
-    return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt) : fn(len, prefix);
+    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
 }
 
 // ---- octal
@@ -438,31 +438,31 @@ void fmt_gen_oct_with_grouping(CharT* p, Ty val, unsigned pos, const grouping_t<
 }
 
 template<typename CharT, typename Ty>
-void fmt_oct(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts fmt, locale_ref loc) {
+void fmt_oct(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts, locale_ref loc) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
     if (is_signed && (val & sign_bit)) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
         prefix.push_back('+');
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
         prefix.push_back(' ');
     }
-    if (!!(fmt.flags & fmt_flags::alternate)) { prefix.push_back('0'); }
+    if (!!(opts.flags & fmt_flags::alternate)) { prefix.push_back('0'); }
     unsigned len = 1 + ulog2(val) / 3 + prefix.len;
-    if (!!(fmt.flags & fmt_flags::localize)) {
+    if (!!(opts.flags & fmt_flags::localize)) {
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
             const auto fn = make_print_functor<CharT>(out, val, fmt_gen_oct_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt, grouping) : fn(len, prefix, grouping);
+            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
         }
     }
     const auto fn = make_print_functor<CharT>(out, val, fmt_gen_oct<CharT, Ty>);
-    return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt) : fn(len, prefix);
+    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
 }
 
 // ---- hexadecimal
@@ -493,36 +493,36 @@ void fmt_gen_hex_with_grouping(CharT* p, Ty val, unsigned pos, bool uppercase,
 }
 
 template<typename CharT, typename Ty>
-void fmt_hex(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts fmt, locale_ref loc) {
+void fmt_hex(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts, locale_ref loc) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
-    const bool uppercase = !!(fmt.flags & fmt_flags::uppercase);
+    const bool uppercase = !!(opts.flags & fmt_flags::uppercase);
     if (is_signed && (val & sign_bit)) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
         prefix.push_back('+');
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
         prefix.push_back(' ');
     }
-    if (!!(fmt.flags & fmt_flags::alternate)) {
+    if (!!(opts.flags & fmt_flags::alternate)) {
         prefix.push_back('0');
         prefix.push_back(uppercase ? 'X' : 'x');
     }
     unsigned len = 1 + (ulog2(val) >> 2) + prefix.len;
-    if (!!(fmt.flags & fmt_flags::localize)) {
+    if (!!(opts.flags & fmt_flags::localize)) {
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
             const auto fn = make_print_functor<CharT>(out, val, fmt_gen_hex_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt, uppercase, grouping) :
-                                     fn(len, prefix, uppercase, grouping);
+            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, uppercase, grouping) :
+                                      fn(len, prefix, uppercase, grouping);
         }
     }
     const auto fn = make_print_functor<CharT>(out, val, fmt_gen_hex<CharT, Ty>);
-    return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt, uppercase) : fn(len, prefix, uppercase);
+    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, uppercase) : fn(len, prefix, uppercase);
 }
 
 // ---- decimal
@@ -613,31 +613,31 @@ void fmt_gen_dec_with_grouping(CharT* p, Ty val, unsigned pos, const grouping_t<
 }
 
 template<typename CharT, typename Ty>
-void fmt_dec(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts fmt, locale_ref loc) {
+void fmt_dec(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts, locale_ref loc) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
     if (is_signed && (val & sign_bit)) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
         prefix.push_back('+');
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
         prefix.push_back(' ');
     }
     unsigned len = fmt_dec_unsigned_len(val) + prefix.len;
-    if (!!(fmt.flags & fmt_flags::localize)) {
+    if (!!(opts.flags & fmt_flags::localize)) {
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         if (!grouping.grouping.empty()) {
             const auto fn = make_print_functor<CharT>(out, val, fmt_gen_dec_with_grouping<CharT, Ty>);
             len = calc_len_with_grouping(len - prefix.len, grouping.grouping) + prefix.len;
-            return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt, grouping) : fn(len, prefix, grouping);
+            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
         }
     }
     const auto fn = make_print_functor<CharT>(
         out, val, +[](CharT* p, Ty val, unsigned pos) { gen_digits(p, val, pos); });
-    return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt) : fn(len, prefix);
+    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
 }
 
 // ---- integer
@@ -672,39 +672,39 @@ void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed) {
 }
 
 template<typename CharT, typename Ty>
-void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts fmt, locale_ref loc) {
+void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts, locale_ref loc) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
-    switch (fmt.flags & fmt_flags::base_field) {
-        case fmt_flags::bin: return fmt_bin(out, val, is_signed, fmt, loc);
-        case fmt_flags::oct: return fmt_oct(out, val, is_signed, fmt, loc);
-        case fmt_flags::hex: return fmt_hex(out, val, is_signed, fmt, loc);
-        default: return fmt_dec(out, val, is_signed, fmt, loc);
+    switch (opts.flags & fmt_flags::base_field) {
+        case fmt_flags::bin: return fmt_bin(out, val, is_signed, opts, loc);
+        case fmt_flags::oct: return fmt_oct(out, val, is_signed, opts, loc);
+        case fmt_flags::hex: return fmt_hex(out, val, is_signed, opts, loc);
+        default: return fmt_dec(out, val, is_signed, opts, loc);
     }
 }
 
 // ---- boolean
 
 template<typename CharT>
-void fmt_boolean(basic_membuffer<CharT>& out, bool val, fmt_opts fmt, locale_ref loc) {
-    switch (fmt.flags & fmt_flags::base_field) {
-        case fmt_flags::dec: return fmt_dec(out, static_cast<std::uint32_t>(val), false, fmt, loc);
-        case fmt_flags::bin: return fmt_bin(out, static_cast<std::uint32_t>(val), false, fmt, loc);
-        case fmt_flags::oct: return fmt_oct(out, static_cast<std::uint32_t>(val), false, fmt, loc);
-        case fmt_flags::hex: return fmt_hex(out, static_cast<std::uint32_t>(val), false, fmt, loc);
+void fmt_boolean(basic_membuffer<CharT>& out, bool val, fmt_opts opts, locale_ref loc) {
+    switch (opts.flags & fmt_flags::base_field) {
+        case fmt_flags::dec: return fmt_dec(out, static_cast<std::uint32_t>(val), false, opts, loc);
+        case fmt_flags::bin: return fmt_bin(out, static_cast<std::uint32_t>(val), false, opts, loc);
+        case fmt_flags::oct: return fmt_oct(out, static_cast<std::uint32_t>(val), false, opts, loc);
+        case fmt_flags::hex: return fmt_hex(out, static_cast<std::uint32_t>(val), false, opts, loc);
         default: {
-            if (!!(fmt.flags & fmt_flags::localize)) {
+            if (!!(opts.flags & fmt_flags::localize)) {
                 const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
                 const auto sval = val ? numpunct.truename() : numpunct.falsename();
                 const auto fn = [&sval](basic_membuffer<CharT>& out) { out += sval; };
-                return fmt.width > sval.size() ? append_adjusted(out, fn, static_cast<unsigned>(sval.size()), fmt) :
-                                                 fn(out);
+                return opts.width > sval.size() ? append_adjusted(out, fn, static_cast<unsigned>(sval.size()), opts) :
+                                                  fn(out);
             }
-            const bool uppercase = !!(fmt.flags & fmt_flags::uppercase);
+            const bool uppercase = !!(opts.flags & fmt_flags::uppercase);
             const auto sval = val ? default_numpunct<CharT>().truename(uppercase) :
                                     default_numpunct<CharT>().falsename(uppercase);
             const auto fn = [&sval](basic_membuffer<CharT>& out) { out += sval; };
-            return fmt.width > sval.size() ? append_adjusted(out, fn, static_cast<unsigned>(sval.size()), fmt) :
-                                             fn(out);
+            return opts.width > sval.size() ? append_adjusted(out, fn, static_cast<unsigned>(sval.size()), opts) :
+                                              fn(out);
         } break;
     }
 }
@@ -712,27 +712,27 @@ void fmt_boolean(basic_membuffer<CharT>& out, bool val, fmt_opts fmt, locale_ref
 // ---- character
 
 template<typename CharT>
-void fmt_character(basic_membuffer<CharT>& out, char32_t val, fmt_opts fmt, locale_ref loc) {
+void fmt_character(basic_membuffer<CharT>& out, char32_t val, fmt_opts opts, locale_ref loc) {
     const std::uint32_t code = static_cast<std::uint32_t>(val);
-    switch (fmt.flags & fmt_flags::base_field) {
-        case fmt_flags::dec: return fmt_dec(out, code, false, fmt, loc);
-        case fmt_flags::bin: return fmt_bin(out, code, false, fmt, loc);
-        case fmt_flags::oct: return fmt_oct(out, code, false, fmt, loc);
-        case fmt_flags::hex: return fmt_hex(out, code, false, fmt, loc);
+    switch (opts.flags & fmt_flags::base_field) {
+        case fmt_flags::dec: return fmt_dec(out, code, false, opts, loc);
+        case fmt_flags::bin: return fmt_bin(out, code, false, opts, loc);
+        case fmt_flags::oct: return fmt_oct(out, code, false, opts, loc);
+        case fmt_flags::hex: return fmt_hex(out, code, false, opts, loc);
         default: {
-            if (!(fmt.flags & fmt_flags::debug_format)) {
+            if (!(opts.flags & fmt_flags::debug_format)) {
                 const auto fn = [code](basic_membuffer<CharT>& out) {
                     utf_codec<CharT>{}.encode(code, std::back_inserter(out));
                 };
                 const unsigned width = get_utf_printable_width(code);
-                return fmt.width > width ? append_adjusted(out, fn, width, fmt) : fn(out);
+                return opts.width > width ? append_adjusted(out, fn, width, opts) : fn(out);
             }
-            if (fmt.width == 0) { return (void)append_escaped_string(out, &val, &val + 1, '\''); }
+            if (opts.width == 0) { return (void)append_escaped_string(out, &val, &val + 1, '\''); }
             std::array<CharT, 16> buf;
             basic_membuffer<CharT> membuf(buf.data());
             const std::size_t width = append_escaped_string(membuf, &val, &val + 1, '\'');
             const auto fn = [&membuf](basic_membuffer<CharT>& out) { out.append(membuf.data(), membuf.size()); };
-            return fmt.width > width ? append_adjusted(out, fn, static_cast<unsigned>(width), fmt) : fn(out);
+            return opts.width > width ? append_adjusted(out, fn, static_cast<unsigned>(width), opts) : fn(out);
         } break;
     }
 }
@@ -740,8 +740,8 @@ void fmt_character(basic_membuffer<CharT>& out, char32_t val, fmt_opts fmt, loca
 // ---- string
 
 template<typename CharT>
-void fmt_string(basic_membuffer<CharT>& out, std::basic_string_view<CharT> val, fmt_opts fmt, locale_ref) {
-    append_formatted_string(out, val, fmt);
+void fmt_string(basic_membuffer<CharT>& out, std::basic_string_view<CharT> val, fmt_opts opts, locale_ref) {
+    append_formatted_string(out, val, opts);
 }
 
 // ---- float hex
@@ -1040,20 +1040,20 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
 }
 
 template<typename CharT>
-void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned bpm, int exp_max, fmt_opts fmt,
+void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned bpm, int exp_max, fmt_opts opts,
                       locale_ref loc) {
     numeric_prefix prefix;
     const std::uint64_t sign_bit = static_cast<std::uint64_t>(1 + exp_max) << bpm;
     if (u64 & sign_bit) {  // negative value
         prefix.push_back('-');
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
         prefix.push_back('+');
-    } else if ((fmt.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
+    } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_align) {
         prefix.push_back(' ');
     }
 
     // Binary exponent and mantissa
-    const bool uppercase = !!(fmt.flags & fmt_flags::uppercase);
+    const bool uppercase = !!(opts.flags & fmt_flags::uppercase);
     const fp_m64_t fp2{u64 & ((1ULL << bpm) - 1), static_cast<int>((u64 >> bpm) & exp_max)};
     if (fp2.exp == exp_max) {
         // Print infinity or NaN
@@ -1064,44 +1064,44 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
             if (prefix.len) { out += prefix.chars[0]; }
             out += sval;
         };
-        return fmt.width > len ? append_adjusted(out, fn, len, fmt, true) : fn(out);
+        return opts.width > len ? append_adjusted(out, fn, len, opts, true) : fn(out);
     }
 
-    if ((fmt.flags & fmt_flags::base_field) == fmt_flags::hex) {
+    if ((opts.flags & fmt_flags::base_field) == fmt_flags::hex) {
         // Print hexadecimal representation
-        fp_hex_fmt_t fp(fp2, fmt.prec, !!(fmt.flags & fmt_flags::alternate));
+        fp_hex_fmt_t fp(fp2, opts.prec, !!(opts.flags & fmt_flags::alternate));
         fp.format(bpm, exp_max >> 1);
 
         print_float_functor<CharT, fp_hex_fmt_t> fn{out, fp, uppercase, default_numpunct<CharT>().decimal_point()};
         const unsigned len = fp.get_len() + prefix.len;
-        if (!!(fmt.flags & fmt_flags::localize)) {
+        if (!!(opts.flags & fmt_flags::localize)) {
             fn.dec_point = std::use_facet<std::numpunct<CharT>>(*loc).decimal_point();
         }
-        return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt) : fn(len, prefix);
+        return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
     }
 
     // Print decimal representation
-    fp_dec_fmt_t fp(fmt.prec, !!(fmt.flags & fmt_flags::alternate));
-    const fmt_flags fp_fmt = fmt.flags & fmt_flags::float_field;
-    if (fp_fmt == fmt_flags::none && fmt.prec < 0) {
-        fp.format_default(fp2, bpm, exp_max >> 1, !!(fmt.flags & fmt_flags::mandatory_frac));
+    fp_dec_fmt_t fp(opts.prec, !!(opts.flags & fmt_flags::alternate));
+    const fmt_flags fp_fmt = opts.flags & fmt_flags::float_field;
+    if (fp_fmt == fmt_flags::none && opts.prec < 0) {
+        fp.format_default(fp2, bpm, exp_max >> 1, !!(opts.flags & fmt_flags::mandatory_frac));
     } else {
         fp.format(fp2, bpm, exp_max >> 1, fp_fmt);
     }
 
     print_float_functor<CharT, fp_dec_fmt_t> fn{out, fp, uppercase, default_numpunct<CharT>().decimal_point()};
-    if (!!(fmt.flags & fmt_flags::localize)) {
+    if (!!(opts.flags & fmt_flags::localize)) {
         const auto& numpunct = std::use_facet<std::numpunct<CharT>>(*loc);
         const grouping_t<CharT> grouping{numpunct.thousands_sep(), numpunct.grouping()};
         fn.dec_point = numpunct.decimal_point();
         if (!grouping.grouping.empty()) {
             const unsigned len = fp.get_len_with_grouping(grouping.grouping) + prefix.len;
-            return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt, grouping) : fn(len, prefix, grouping);
+            return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts, grouping) : fn(len, prefix, grouping);
         }
     }
 
     const unsigned len = fp.get_len() + prefix.len;
-    return fmt.width > len ? adjust_numeric(out, fn, len, prefix, fmt) : fn(len, prefix);
+    return opts.width > len ? adjust_numeric(out, fn, len, prefix, opts) : fn(len, prefix);
 }
 
 }  // namespace sconv
