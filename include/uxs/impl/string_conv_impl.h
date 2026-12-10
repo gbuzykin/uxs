@@ -20,6 +20,8 @@ using uint128 = __uint128_t;
 namespace uxs {
 namespace sconv {
 
+using char_tbl_t = uxs::detail::char_tbl_t;
+
 template<typename CharT>
 struct default_numpunct {
     UXS_CONSTEXPR CharT decimal_point() const { return '.'; }
@@ -441,7 +443,7 @@ void fmt_bin(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
-    if (is_signed && (val & sign_bit)) {  // negative value
+    if (is_signed && (val & sign_bit) != 0) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
     } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
@@ -497,7 +499,7 @@ void fmt_oct(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
-    if (is_signed && (val & sign_bit)) {  // negative value
+    if (is_signed && (val & sign_bit) != 0) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
     } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
@@ -554,7 +556,7 @@ void fmt_hex(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
     const bool uppercase = !!(opts.flags & fmt_flags::uppercase);
-    if (is_signed && (val & sign_bit)) {  // negative value
+    if (is_signed && (val & sign_bit) != 0) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
     } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
@@ -606,7 +608,6 @@ UXS_FORCE_INLINE Ty divmod(Ty& v) noexcept {
 
 template<typename CharT>
 UXS_FORCE_INLINE unsigned gen_digits(CharT* p, std::uint32_t v, unsigned pos) noexcept {
-    using char_tbl_t = uxs::detail::char_tbl_t;
     while (v >= 100U) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))); }
     if (v >= 10U) {
         copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(v)));
@@ -618,7 +619,6 @@ UXS_FORCE_INLINE unsigned gen_digits(CharT* p, std::uint32_t v, unsigned pos) no
 
 template<typename CharT>
 UXS_FORCE_INLINE unsigned gen_digits_8(CharT* p, std::uint32_t v, unsigned pos) noexcept {
-    using char_tbl_t = uxs::detail::char_tbl_t;
     copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v))));
     copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v))));
     copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v))));
@@ -636,19 +636,17 @@ UXS_FORCE_INLINE unsigned gen_digits(CharT* p, std::uint64_t v, unsigned pos) no
 
 template<typename CharT>
 UXS_FORCE_INLINE std::uint32_t gen_digits_n(CharT* p, std::uint32_t v, unsigned n, unsigned pos) noexcept {
-    using char_tbl_t = uxs::detail::char_tbl_t;
     for (; n >= 2; n -= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))); }
-    if (n) { p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(v)); }
+    if (n != 0) { p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(v)); }
     return v;
 }
 
 template<typename CharT>
 UXS_FORCE_INLINE std::uint64_t gen_digits_n(CharT* p, std::uint64_t v, unsigned n, unsigned pos) noexcept {
-    using char_tbl_t = uxs::detail::char_tbl_t;
     if (v > std::numeric_limits<std::uint32_t>::max()) {
         for (; n >= 8; n -= 8) { pos = gen_digits_8(p, static_cast<std::uint32_t>(divmod<100000000U>(v)), pos); }
         for (; n >= 2; n -= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))); }
-        if (n) { p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(v)); }
+        if (n != 0) { p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(v)); }
         return v;
     }
     return gen_digits_n(p, static_cast<std::uint32_t>(v), n, pos);
@@ -659,7 +657,7 @@ void fmt_gen_dec_with_grouping(CharT* p, Ty val, unsigned pos, const grouping_t<
     auto grp_it = grouping.grouping.begin();
     int cnt = *grp_it;
     p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(val));
-    while (val) {
+    while (val != 0) {
         if (--cnt <= 0) {
             p[--pos] = grouping.thousands_sep;
             cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
@@ -673,7 +671,7 @@ void fmt_dec(basic_membuffer<CharT>& out, Ty val, bool is_signed, fmt_opts opts,
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     numeric_prefix prefix;
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
-    if (is_signed && (val & sign_bit)) {  // negative value
+    if (is_signed && (val & sign_bit) != 0) {  // negative value
         prefix.push_back('-');
         val = ~val + 1;
     } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
@@ -710,7 +708,7 @@ void fmt_integer_common(basic_membuffer<CharT>& out, Ty val, bool is_signed) {
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     const Ty sign_bit = static_cast<Ty>(1) << (8 * sizeof(Ty) - 1);
     bool negative = false;
-    if (is_signed && (val & sign_bit)) {
+    if (is_signed && (val & sign_bit) != 0) {
         negative = true;
         val = ~val + 1;
     }
@@ -878,11 +876,11 @@ class fp_dec_fmt_t {
     void generate(CharT* p, unsigned pos, bool uppercase, CharT dec_point, Args&&... args) const noexcept {
         if (!fixed_) {
             generate_scientific(p, pos, uppercase, dec_point);
-        } else if (significand_) {
+        } else if (significand_ != 0) {  // generate from significand
             std::uint64_t significand = significand_;
             pos = generate_fractional(p, significand, pos, dec_point);
             if (exp_ >= 0) { generate_integral(p, significand, pos, std::forward<Args>(args)...); }
-        } else {
+        } else {  // generate from digits
             int n_zeroes = n_zeroes_;
             pos = generate_fractional_long(p, n_zeroes, pos, dec_point);
             if (exp_ >= 0) { generate_integral_long(p, exp_ + 1, n_zeroes, pos, std::forward<Args>(args)...); }
@@ -939,7 +937,6 @@ class fp_dec_fmt_t {
 template<typename CharT>
 void fp_dec_fmt_t::generate_scientific(CharT* p, unsigned pos, bool uppercase, CharT dec_point) const noexcept {
     // generate exponent
-    using char_tbl_t = uxs::detail::char_tbl_t;
     int exp10 = exp_;
     char exp_sign = '+';
     if (exp10 < 0) {
@@ -955,10 +952,10 @@ void fp_dec_fmt_t::generate_scientific(CharT* p, unsigned pos, bool uppercase, C
     }
     p[--pos] = exp_sign;
     p[--pos] = uppercase ? 'E' : 'e';
-    if (prec_ > 0) {         // has fractional part
-        if (significand_) {  // generate from significand
+    if (prec_ > 0) {              // has fractional part
+        if (significand_ != 0) {  // generate from significand
             pos = gen_digits(p, significand_, pos);
-        } else {  // generate from chars
+        } else {  // generate from digits
             generate_integral_long(p, prec_ + 1, n_zeroes_, pos);
             pos -= prec_ + 1;
         }
@@ -1023,7 +1020,7 @@ void fp_dec_fmt_t::generate_integral_long(CharT* p, int len, int n_zeroes, unsig
     if (n_zeroes > 0) {
         digs += len - n_zeroes;
         p[--pos] = '0';
-        for (int n = n_zeroes; --n;) {
+        for (int n = n_zeroes; --n != 0;) {
             if (--cnt <= 0) {
                 p[--pos] = grouping.thousands_sep;
                 cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
@@ -1052,13 +1049,13 @@ struct print_float_functor {
     UXS_FORCE_INLINE void operator()(basic_membuffer<CharT>& out, unsigned len, numeric_prefix prefix,
                                      Args&&... args) const {
         if (out.avail() >= len || out.try_grow(len) >= len) {
-            if (prefix.len) { *out.endp() = prefix.chars[0]; }
+            if (prefix.len != 0) { *out.endp() = prefix.chars[0]; }
             fp.generate(out.endp(), len, uppercase, dec_point, std::forward<Args>(args)...);
             out.advance(len);
         } else {
             basic_dynbuffer<CharT> buf;
             buf.reserve(len);
-            if (prefix.len) { *buf.data() = prefix.chars[0]; }
+            if (prefix.len != 0) { *buf.data() = prefix.chars[0]; }
             fp.generate(buf.data(), len, uppercase, dec_point, std::forward<Args>(args)...);
             out.append(buf.data(), len);
         }
@@ -1068,7 +1065,7 @@ struct print_float_functor {
 template<typename CharT>
 void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned bpm, int exp_max, fmt_flags flags) {
     const std::uint64_t sign_bit = static_cast<std::uint64_t>(1 + exp_max) << bpm;
-    const bool negative = u64 & sign_bit;
+    const bool negative = (u64 & sign_bit) != 0;
 
     // Binary exponent and mantissa
     const bool uppercase = !!(flags & fmt_flags::uppercase);
@@ -1105,7 +1102,7 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
                       locale_ref loc) {
     numeric_prefix prefix;
     const std::uint64_t sign_bit = static_cast<std::uint64_t>(1 + exp_max) << bpm;
-    if (u64 & sign_bit) {  // negative value
+    if ((u64 & sign_bit) != 0) {  // negative value
         prefix.push_back('-');
     } else if ((opts.flags & fmt_flags::sign_field) == fmt_flags::sign_pos) {
         prefix.push_back('+');
@@ -1121,7 +1118,7 @@ void fmt_float_common(basic_membuffer<CharT>& out, std::uint64_t u64, unsigned b
         const auto sval = fp2.m == 0 ? default_numpunct<CharT>().infname(uppercase) :
                                        default_numpunct<CharT>().nanname(uppercase);
         const auto fn = [&sval, prefix](basic_membuffer<CharT>& out) {
-            if (prefix.len) { out += prefix.chars[0]; }
+            if (prefix.len != 0) { out += prefix.chars[0]; }
             out += sval;
         };
         append_adjusted(out, fn, sval.size() + prefix.len, opts, true);

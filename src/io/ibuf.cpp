@@ -2,7 +2,7 @@
 
 uxs::iomode uxs::detail::iomode_from_str(const char* mode, iomode default_mode) noexcept {
     iomode result = default_mode;
-    while (*mode) {
+    for (; *mode != '\0'; ++mode) {
         switch (*mode) {
             case 'r': {
                 result |= iomode::in;
@@ -38,7 +38,6 @@ uxs::iomode uxs::detail::iomode_from_str(const char* mode, iomode default_mode) 
             } break;
             default: break;
         }
-        ++mode;
     }
     return result;
 }

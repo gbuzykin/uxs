@@ -61,11 +61,11 @@ class span {
         return begin_[pos];
     }
     UXS_CONSTEXPR reference front() const {
-        assert(size_);
+        assert(size_ != 0);
         return begin_[0];
     }
     UXS_CONSTEXPR reference back() const {
-        assert(size_);
+        assert(size_ != 0);
         return *(begin_ + size_ - 1);
     }
 

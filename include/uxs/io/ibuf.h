@@ -45,20 +45,20 @@ class basic_ibuf : public iostate {
     }
 
     int_type peek() {
-        if (avail() || (this->good() && underflow() >= 0)) { return traits_type::to_int_type(*curr()); }
+        if (avail() != 0 || (this->good() && underflow() >= 0)) { return traits_type::to_int_type(*curr()); }
         this->setstate(iostate_bits::eof | iostate_bits::fail);
         return traits_type::eof();
     }
 
     int_type get() {
-        if (avail() || (this->good() && underflow() >= 0)) { return traits_type::to_int_type(next()); }
+        if (avail() != 0 || (this->good() && underflow() >= 0)) { return traits_type::to_int_type(next()); }
         this->setstate(iostate_bits::eof | iostate_bits::fail);
         return traits_type::eof();
     }
 
     basic_ibuf& unget() {
         this->reset_state(this->rdstate() & ~iostate_bits::eof);
-        if (pos_ || (this->good() && ungetfail() >= 0)) {
+        if (pos_ != 0 || (this->good() && ungetfail() >= 0)) {
             --pos_;
             return *this;
         }
@@ -77,7 +77,7 @@ class basic_ibuf : public iostate {
         assert(first <= last);
         const size_type count0 = static_cast<size_type>(last - first);
         size_type count = count0;
-        if (!count) { return 0; }
+        if (count == 0) { return 0; }
         for (size_type n_avail = avail(); count > n_avail; n_avail = avail()) {
             first = std::copy_n(curr(), n_avail, first);
             pos_ = capacity_;
@@ -112,7 +112,7 @@ class basic_ibuf : public iostate {
     char_type* pbase() const noexcept { return pbase_; }
 
     char_type& next() noexcept {
-        assert(avail());
+        assert(avail() != 0);
         return pbase_[pos_++];
     }
 

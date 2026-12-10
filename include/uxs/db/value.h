@@ -189,7 +189,7 @@ class flexarray_t {
     template<typename FillFn, typename Ty_ = Ty>
     void append(alloc_type& al, std::enable_if_t<std::is_integral<Ty_>::value, count_for_overwrite_t> max_count,
                 FillFn&& fn) {
-        if (!max_count.v) { return; }
+        if (max_count.v == 0) { return; }
         reserve(al, max_count.v, reserve_mode::extra);
         const auto finish_guard = make_raii_caller(+[](data_ptr p) { put_tail_zero(p->endp); }, p_);
         p_->endp += fn(est::as_span(p_->endp, max_count.v));
@@ -201,7 +201,7 @@ class flexarray_t {
     enum : unsigned { tail_zero = est::is_character<Ty>::value ? 1 : 0 };
 
     void construct(alloc_type& al, capacity_t capacity) {
-        if (capacity.v) { p_ = alloc_checked(al, capacity.v); }
+        if (capacity.v != 0) { p_ = alloc_checked(al, capacity.v); }
     }
     void construct(alloc_type& al, flexarray_t other, std::size_t extra);
     void construct(alloc_type& al, const_view_type view);
@@ -217,7 +217,7 @@ class flexarray_t {
     template<typename FillFn, typename Ty_ = Ty>
     void construct(alloc_type& al, std::enable_if_t<std::is_integral<Ty_>::value, count_for_overwrite_t> max_count,
                    FillFn&& fn) {
-        if (!max_count.v) { return; }
+        if (max_count.v == 0) { return; }
         p_ = alloc_checked(al, max_count.v);
         try {
             p_->endp += fn(est::as_span(p_->data(), max_count.v));
@@ -457,7 +457,7 @@ void flexarray_t<Ty, Alloc>::insert_dispatch(alloc_type& al, std::size_t n_pos, 
     const std::size_t mid = count > tail ? tail : count;
     Ty* endp0 = p_->endp;
     p_->endp = construct_items_copy(endp0, count - mid, first + mid);
-    if (!mid) { return; }
+    if (mid == 0) { return; }
     p_->endp = construct_items_copy(p_->endp, mid, std::make_move_iterator(endp0 - mid));
     std::move_backward(p_->data() + n_pos, endp0 - mid, endp0);
     std::copy_n(first, mid, p_->data() + n_pos);
@@ -806,7 +806,7 @@ class object_node_chain : protected std::allocator_traits<Alloc>::template rebin
 
     object_node_chain(object_node_chain&& other) noexcept
         : alloc_type(std::move(static_cast<alloc_type&>(other))), head_{&head_, &head_}, size_(other.size_) {
-        if (other.size_) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
+        if (other.size_ != 0) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
         dllist_make_cycle(&other.head_);
         other.size_ = 0;
     }
@@ -816,7 +816,7 @@ class object_node_chain : protected std::allocator_traits<Alloc>::template rebin
         node_t::destroy_nodes(*this, &head_);
         alloc_type::operator=(std::move(static_cast<alloc_type&>(other)));
         dllist_make_cycle(&head_);
-        if (other.size_) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
+        if (other.size_ != 0) { dllist_insert_before(&head_, other.head_.next, other.head_.prev); }
         size_ = other.size_;
         dllist_make_cycle(&other.head_);
         other.size_ = 0;
@@ -834,7 +834,7 @@ class object_node_chain : protected std::allocator_traits<Alloc>::template rebin
     }
 
     node_handle pop_front() noexcept {
-        assert(size_);
+        assert(size_ != 0);
         node_t* node = node_t::from_links(head_.next);
         dllist_remove(head_.next);
         --size_;
@@ -1268,7 +1268,7 @@ class value_iterator_proxy {
 
     key_type key() const noexcept {
         if (is_object()) { return get_object_node().key(); }
-        if (!index_string_len_) { create_index_string(); }
+        if (index_string_len_ == 0) { create_index_string(); }
         return key_type(index_string_, index_string_len_);
     }
 
