@@ -158,14 +158,16 @@ struct formatter<Ty, CharT, std::void_t<typename detail::tuple_formatter<Ty, Cha
 
     template<typename FmtCtx>
     void format(FmtCtx& ctx, const Ty& val) const {
-        if (opts_.width == 0) { return format_impl(ctx, val); }
+        if (opts_.width == 0) {
+            format_impl(ctx, val);
+            return;
+        }
         basic_dynbuffer<CharT> buf;
         auto buf_ctx = ctx.rebind(buf);
         format_impl(buf_ctx, val);
         const std::size_t width = eval_string_printable_width<CharT>(buf.begin(), buf.end());
         const auto fn = [&buf](typename FmtCtx::output_type& out) { out.append(buf.data(), buf.size()); };
-        return opts_.width > width ? append_adjusted(ctx.out(), fn, static_cast<unsigned>(width), opts_) :
-                                     fn(ctx.out());
+        append_adjusted(ctx.out(), fn, width, opts_);
     }
 };
 
@@ -279,15 +281,20 @@ struct range_formatter {
     void format(FmtCtx& ctx, const Range& val) const {
         static_assert(std::is_same<est::range_element_t<Range>, Ty>::value,
                       "inconsistent template parameter and range types");
-        if (format_as_string_) { return format_as_string(ctx.out(), val, est::is_character<Ty>()); }
-        if (opts_.width == 0) { return format_impl(ctx, val); }
+        if (format_as_string_) {
+            format_as_string(ctx.out(), val, est::is_character<Ty>());
+            return;
+        }
+        if (opts_.width == 0) {
+            format_impl(ctx, val);
+            return;
+        }
         basic_dynbuffer<CharT> buf;
         auto buf_ctx = ctx.rebind(buf);
         format_impl(buf_ctx, val);
         const std::size_t width = eval_string_printable_width<CharT>(buf.begin(), buf.end());
         const auto fn = [&buf](typename FmtCtx::output_type& out) { out.append(buf.data(), buf.size()); };
-        return opts_.width > width ? append_adjusted(ctx.out(), fn, static_cast<unsigned>(width), opts_) :
-                                     fn(ctx.out());
+        append_adjusted(ctx.out(), fn, width, opts_);
     }
 };
 

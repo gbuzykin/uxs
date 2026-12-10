@@ -100,7 +100,10 @@ struct formatter<char32_t, CharT> {
 \
         template<typename FmtCtx> \
         void format(FmtCtx& ctx, ty val) const { \
-            if (!format_as_character_) { return sconv::fmt_integer(ctx.out(), val, opts_, ctx.locale()); } \
+            if (!format_as_character_) { \
+                sconv::fmt_integer(ctx.out(), val, opts_, ctx.locale()); \
+                return; \
+            } \
             if (!is_utf_wellformed(val)) { FmtCtx::report_bad_character_code_error(); } \
             sconv::fmt_character(ctx.out(), static_cast<char32_t>(val), opts_, ctx.locale()); \
         } \
