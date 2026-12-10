@@ -49,9 +49,11 @@ UXS_CONSTEXPR from_utf_result<InputIt> from_utf8(InputIt first, InputIt last, st
     if ((ch0 & 0xe0) == 0xc0) {
         ch0 &= 0x1f;
     } else if ((ch0 & 0xf0) == 0xe0) {
-        count = 2, ch0 &= 0xf;
+        count = 2;
+        ch0 &= 0xf;
     } else if ((ch0 & 0xf8) == 0xf0) {
-        count = 3, ch0 &= 0x7;
+        count = 3;
+        ch0 &= 0x7;
     } else {
         return {first, utf_errc::invalid};
     }
@@ -93,7 +95,9 @@ UXS_CONSTEXPR to_utf_result<OutputIt> to_utf8(std::uint32_t code, OutputIt out) 
         }
     } else {
         count = 3;
-        ch[0] = 0xbd, ch[1] = 0xbf, ch[2] = 0xef;
+        ch[0] = 0xbd;
+        ch[1] = 0xbf;
+        ch[2] = 0xef;
     }
     const unsigned n_written = count;
     do {
@@ -210,8 +214,12 @@ template<>
 struct utf_codec<char8_t> : utf_codec<char> {};
 #endif  // UXS_USE_CHAR8_T != 0
 
-UXS_EXPORT bool is_utf_printable(std::uint32_t code) noexcept;
+UXS_EXPORT bool is_utf_printable_others(std::uint32_t code) noexcept;
 UXS_EXPORT unsigned get_utf_printable_width_others(std::uint32_t code) noexcept;
+
+inline bool is_utf_printable(std::uint32_t code) noexcept {
+    return (code >= 0x20 && code < 0x80) || is_utf_printable_others(code);
+}
 
 inline unsigned get_utf_printable_width(std::uint32_t code) noexcept {
     return code < 0x1100 ? 1 : get_utf_printable_width_others(code);

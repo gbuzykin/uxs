@@ -47,7 +47,8 @@ auto basic_ibuf<CharT>::skip(size_type count) -> size_type {
     if (!count) { return 0; }
     const size_type count0 = count;
     for (size_type n_avail = avail(); count > n_avail; n_avail = avail()) {
-        pos_ = capacity_, count -= n_avail;
+        pos_ = capacity_;
+        count -= n_avail;
         if (!this->good() || underflow() < 0) {
             this->setstate(iostate_bits::eof | iostate_bits::fail);
             return count0 - count;
