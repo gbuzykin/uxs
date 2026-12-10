@@ -120,7 +120,7 @@ class basic_string_view {
 
 template<typename CharT, typename Traits>
 int basic_string_view<CharT, Traits>::compare(basic_string_view<CharT, Traits> s) const {
-    int result = traits_type::compare(begin_, s.begin_, size_ < s.size_ ? size_ : s.size_);
+    const int result = traits_type::compare(begin_, s.begin_, size_ < s.size_ ? size_ : s.size_);
     if (result != 0) {
         return result;
     } else if (size_ < s.size_) {

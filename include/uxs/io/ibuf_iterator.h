@@ -16,13 +16,15 @@ class basic_ibuf_iterator
 
     basic_ibuf_iterator() noexcept = default;
     explicit basic_ibuf_iterator(ibuf_type& buf) : buf_(&buf) {
-        if ((val_ = buf_->peek()) == traits_type::eof()) { buf_ = nullptr; }
+        val_ = buf_->peek();
+        if (val_ == traits_type::eof()) { buf_ = nullptr; }
     }
 
     void increment() {
         assert(buf_);
         buf_->advance(1);
-        if ((val_ = buf_->peek()) == traits_type::eof()) { buf_ = nullptr; }
+        val_ = buf_->peek();
+        if (val_ == traits_type::eof()) { buf_ = nullptr; }
     }
 
     char_type dereference() const noexcept {

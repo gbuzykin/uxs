@@ -122,7 +122,8 @@ struct from_string_impl<guid, CharT> {
         guid::data8_t data8{};
         constexpr std::uint8_t byte_pos[16] = {7, 5, 3, 1, 12, 10, 17, 15, 20, 22, 25, 27, 29, 31, 33, 35};
         for (std::uint8_t& b : data8) {
-            if (detail::from_hex(&first[byte_pos[n++]], b) != sconv_errc::ok) { return {first, sconv_errc::invalid}; }
+            if (detail::from_hex(&first[byte_pos[n]], b) != sconv_errc::ok) { return {first, sconv_errc::invalid}; }
+            ++n;
         }
         val = guid(data8);
         return {first + len, sconv_errc::ok};
@@ -139,7 +140,10 @@ struct to_string_impl<guid, CharT> {
         buf[0] = '{', buf[9] = '-', buf[14] = '-', buf[19] = '-', buf[24] = '-', buf[37] = '}';
         unsigned n = 0;
         constexpr std::uint8_t byte_pos[16] = {7, 5, 3, 1, 12, 10, 17, 15, 20, 22, 25, 27, 29, 31, 33, 35};
-        for (const std::uint8_t b : val.data8) { detail::to_hex(b, &buf[byte_pos[n++]], digs); }
+        for (const std::uint8_t b : val.data8) {
+            detail::to_hex(b, &buf[byte_pos[n]], digs);
+            ++n;
+        }
         append_adjusted(out, [&buf](StrTy& out) { out.append(buf.data(), buf.size()); }, len, opts);
     }
 };
