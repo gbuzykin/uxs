@@ -85,7 +85,11 @@ template<typename CharT, typename Alloc>
 void basic_devbuf<CharT, Alloc>::initbuf(iomode mode, size_type bufsz) {
     assert(dev_);
     freebuf();
-    if (!(mode & iomode::in) && !(mode & iomode::out)) { return this->setstate(iostate_bits::fail); }
+    if (!(mode & iomode::in) && !(mode & iomode::out)) {
+        this->setstate(iostate_bits::fail);
+        return;
+    }
+
     bufsz = std::min<size_type>(std::max<size_type>(bufsz, min_buf_size), max_buf_size);
     const bool mappable = !!(dev_->caps() & iodevcaps::mappable);
     if (!!(mode & iomode::out)) {
@@ -128,6 +132,7 @@ void basic_devbuf<CharT, Alloc>::initbuf(iomode mode, size_type bufsz) {
         }
 #endif  // UXS_USE_ZLIB != 0
     }
+
     this->reset_mode(mode);
     this->reset_state(iostate_bits::good);
 }
@@ -135,6 +140,7 @@ void basic_devbuf<CharT, Alloc>::initbuf(iomode mode, size_type bufsz) {
 template<typename CharT, typename Alloc>
 void basic_devbuf<CharT, Alloc>::freebuf() noexcept {
     if (this->mode() == iomode::none) { return; }
+
     if (!!(this->mode() & iomode::out)) {
         this->flush();
 
@@ -149,10 +155,12 @@ void basic_devbuf<CharT, Alloc>::freebuf() noexcept {
         ::inflateEnd(&buf_->zstr);
 #endif  // UXS_USE_ZLIB != 0
     }
+
     if (buf_) {
         flexbuf_t::dealloc(*this, buf_);
         buf_ = nullptr;
     }
+
     this->reset(nullptr, 0, 0);
     this->reset_mode(iomode::none);
     this->reset_state(iostate_bits::fail);

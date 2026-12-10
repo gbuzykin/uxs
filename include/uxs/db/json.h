@@ -261,8 +261,11 @@ struct formatter<db::basic_value<CharT, Alloc>, OutCharT> {
 
     template<typename FmtCtx>
     void format(FmtCtx& ctx, const db::basic_value<CharT, Alloc>& val) const {
-        return condensed_ ? db::json::detail::write_impl(ctx.out(), val) :
-                            db::json::detail::write_formatted_impl(ctx.out(), val, opts_, 0);
+        if (condensed_) {
+            db::json::detail::write_impl(ctx.out(), val);
+        } else {
+            db::json::detail::write_formatted_impl(ctx.out(), val, opts_, 0);
+        }
     }
 };
 
