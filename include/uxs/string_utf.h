@@ -123,7 +123,7 @@ std::size_t append_escaped_string(StrTy& out, InputIt first, InputIt last, std::
     while (first != last) {
         std::uint32_t code = 0;
         const auto result = utf_codec<est::iterator_value_t<InputIt>>{}.decode(first, last, code);
-        const bool is_printable = result && ((code < 0x80 && code >= 0x20) || is_utf_printable(code));
+        const bool is_printable = result && is_utf_printable(code);
         if (is_printable && code != '\\' && code != quot_char) {
             const unsigned w = get_utf_printable_width(code);
             if (max_width - width < w) { break; }
@@ -146,7 +146,10 @@ std::size_t append_escaped_string(StrTy& out, InputIt first, InputIt last, std::
         } else {
             char_type* p = special_buf.data() + special_buf.size();
             *--p = '}';
-            do { *--p = "0123456789abcdef"[code & 0xf]; } while ((code >>= 4));
+            do {
+                *--p = "0123456789abcdef"[code & 0xf];
+                code >>= 4;
+            } while (code != 0);
             *--p = '{';
             *--p = result ? 'u' : 'x';
             *--p = '\\';
@@ -156,7 +159,8 @@ std::size_t append_escaped_string(StrTy& out, InputIt first, InputIt last, std::
         if (max_width - width < special.size()) { break; }
         width += special.size();
         out += special;
-        first = first0 = result.iter;
+        first0 = result.iter;
+        first = first0;
     }
     utf_string_adapter<char_type>{}.append(out, first0, first);
     if (width == max_width) { return width; }

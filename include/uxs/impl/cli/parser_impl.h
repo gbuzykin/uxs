@@ -116,7 +116,10 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
         auto opt_it = find_option_by_key(arg);
         if (opt_it != cmd->opt_map_.end()) {
             std::size_t n_prefix = opt_it->first.size();
-            if (arg.size() == n_prefix) { n_prefix = 0, --argc, ++argv; }
+            if (arg.size() == n_prefix) {
+                n_prefix = 0;
+                --argc, ++argv;
+            }
             const auto& opt = *opt_it->second;
             for (const auto& val : opt.get_values()) {
                 if (parse_value(*val, n_prefix)) {
@@ -140,7 +143,8 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
                     break;
                 }
                 if (val->is_optional() || count_multiple) {
-                    ++val_it, count_multiple = 0;
+                    ++val_it;
+                    count_multiple = 0;
                 } else {
                     return {parsing_status::invalid_value, argc0 - argc, &*val};
                 }
@@ -227,7 +231,10 @@ std::basic_string<CharT> basic_option_node<CharT>::make_text(text_briefness brie
         std::basic_string<CharT> s(keys.front());
         bool no_space = !s.empty() && s.back() == '=';
         if (briefness == text_briefness::full) {
-            for (const auto& key : est::make_subrange(keys, 1)) { s += ',', s += ' ', s += key; }
+            for (const auto& key : est::make_subrange(keys, 1)) {
+                s += string_literal<CharT, ',', ' '>{}();
+                s += key;
+            }
             no_space = !keys.back().empty() && keys.back().back() == '=';
         }
         for (const auto& val : opt.get_values()) {

@@ -184,7 +184,8 @@ void append_formatted_string(StrTy& out, const Range& s, fmt_opts opts) {
                 const auto next = utf_codec<est::range_element_t<Range>>{}.decode(limit, last, code).iter;
                 const unsigned w = get_utf_printable_width(code);
                 if (max_width - width < w) { break; }
-                width += w, limit = next;
+                width += w;
+                limit = next;
             }
             last = limit;
         }

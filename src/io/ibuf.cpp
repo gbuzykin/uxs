@@ -6,15 +6,24 @@ uxs::iomode uxs::detail::iomode_from_str(const char* mode, iomode default_mode) 
         switch (*mode) {
             case 'r': {
                 result |= iomode::in;
-                if (*(mode + 1) == '+') { result |= iomode::out, ++mode; }
+                if (*(mode + 1) == '+') {
+                    result |= iomode::out;
+                    ++mode;
+                }
             } break;
             case 'w': {
                 result |= iomode::out | iomode::create | iomode::truncate;
-                if (*(mode + 1) == '+') { result |= iomode::in, ++mode; }
+                if (*(mode + 1) == '+') {
+                    result |= iomode::in;
+                    ++mode;
+                }
             } break;
             case 'a': {
                 result |= iomode::out | iomode::create | iomode::append;
-                if (*(mode + 1) == '+') { result |= iomode::in, ++mode; }
+                if (*(mode + 1) == '+') {
+                    result |= iomode::in;
+                    ++mode;
+                }
             } break;
             case 'x': result |= iomode::exclusive; break;
             case 't': result |= iomode::text; break;

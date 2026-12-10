@@ -14,7 +14,8 @@ bool dllist_is_empty(const Ty* node) noexcept {
 
 template<typename Ty>
 void dllist_make_cycle(Ty* node) noexcept {
-    node->next = node->prev = node;
+    node->next = node;
+    node->prev = node;
 }
 
 template<typename Ty>

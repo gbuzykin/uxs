@@ -80,7 +80,8 @@ class basic_ibuf : public iostate {
         if (!count) { return 0; }
         for (size_type n_avail = avail(); count > n_avail; n_avail = avail()) {
             first = std::copy_n(curr(), n_avail, first);
-            pos_ = capacity_, count -= n_avail;
+            pos_ = capacity_;
+            count -= n_avail;
             if (!this->good() || underflow() < 0) {
                 this->setstate(iostate_bits::eof | iostate_bits::fail);
                 return count0 - count;
@@ -116,7 +117,9 @@ class basic_ibuf : public iostate {
     }
 
     void reset(char_type* pbase, size_type pos, size_type capacity) noexcept {
-        pbase_ = pbase, pos_ = pos, capacity_ = capacity;
+        pbase_ = pbase;
+        pos_ = pos;
+        capacity_ = capacity;
     }
 
  private:

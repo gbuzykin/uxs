@@ -308,7 +308,10 @@ template<typename StrTy>
 void format_century(StrTy& out, std::chrono::year y) {
     const int year = std::min(std::max(static_cast<int>(y), -9900), 9999);
     int century = (year >= 0 ? year : year - 99) / 100;
-    if (century < 0) { out += '-', century = -century; }
+    if (century < 0) {
+        out += '-';
+        century = -century;
+    }
     append_2digs(out, century);
 }
 
@@ -321,7 +324,10 @@ void format_year_yy(StrTy& out, std::chrono::year y) {
 template<typename StrTy>
 void format_year_yyyy(StrTy& out, std::chrono::year y) {
     int year = std::min(std::max(static_cast<int>(y), -9999), 9999);
-    if (year < 0) { out += '-', year = -year; }
+    if (year < 0) {
+        out += '-';
+        year = -year;
+    }
     append_2digs(out, year / 100);
     append_2digs(out, year % 100);
 }
@@ -599,8 +605,8 @@ template<typename StrTy>
 void format_hours_12(StrTy& out, std::chrono::hours h) {
     const int hours = static_cast<int>(h.count() % 24);
     assert(hours >= 0);
-    const int hours_12 = hours > 0 ? (hours <= 12 ? hours : hours - 12) : 12;
-    append_2digs(out, hours_12);
+    const int hours_12 = hours <= 12 ? hours : hours - 12;
+    append_2digs(out, hours_12 > 0 ? hours_12 : 12);
 }
 
 template<typename StrTy>

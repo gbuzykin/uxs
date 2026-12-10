@@ -48,7 +48,8 @@ int basic_byteseqdev<Alloc>::read(void* data, std::size_t sz, std::size_t& n_rea
         if (sz < mapped_sz) { mapped_sz = sz; }
         std::memcpy(data, p, mapped_sz);
         basic_byteseqdev::advance(mapped_sz);
-        data = static_cast<std::uint8_t*>(data) + mapped_sz, sz -= mapped_sz;
+        data = static_cast<std::uint8_t*>(data) + mapped_sz;
+        sz -= mapped_sz;
     }
     n_read = sz0 - sz;
     return 0;
@@ -64,7 +65,8 @@ int basic_byteseqdev<Alloc>::write(const void* data, std::size_t sz, std::size_t
         if (sz < mapped_sz) { mapped_sz = sz; }
         std::memcpy(p, data, mapped_sz);
         basic_byteseqdev::advance(mapped_sz);
-        data = static_cast<const std::uint8_t*>(data) + mapped_sz, sz -= mapped_sz;
+        data = static_cast<const std::uint8_t*>(data) + mapped_sz;
+        sz -= mapped_sz;
     }
     n_written = sz0;
     return 0;
@@ -102,7 +104,8 @@ void basic_byteseqdev<Alloc>::advance(std::size_t n) {
     const std::size_t chunk_pos = pos_ - pos0_;
     if (pos_ > seq_->size_) {
         assert(chunk_ == seq_->head_ && chunk_pos <= chunk_->capacity());
-        chunk_->endp += pos_ - seq_->size_, seq_->size_ = pos_;
+        chunk_->endp += pos_ - seq_->size_;
+        seq_->size_ = pos_;
     } else if (chunk_ != seq_->head_ && chunk_pos >= chunk_->size()) {
         assert(chunk_pos == chunk_->size());
         pos0_ += chunk_->size();
