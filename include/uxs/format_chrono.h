@@ -330,9 +330,9 @@ template<typename FmtCtx>
 void format_year(FmtCtx& ctx, std::chrono::year y, const chrono_specs& specs) {
     if (!specs.modifier) {
         switch (specs.spec) {
-            case chrono_specifier::century: return format_century(ctx.out(), y);
-            case chrono_specifier::year_yy: return format_year_yy(ctx.out(), y);
-            case chrono_specifier::year_yyyy: return format_year_yyyy(ctx.out(), y);
+            case chrono_specifier::century: format_century(ctx.out(), y); return;
+            case chrono_specifier::year_yy: format_year_yy(ctx.out(), y); return;
+            case chrono_specifier::year_yyyy: format_year_yyyy(ctx.out(), y); return;
             default: break;
         }
     }
@@ -396,16 +396,18 @@ void format_month(FmtCtx& ctx, std::chrono::month m, const chrono_specs& specs) 
             case chrono_specifier::month_brief: {
                 if (is_classic) {
                     if (!m.ok()) { report_out_of_bounds_error(); }
-                    return format_month_brief(ctx.out(), m);
+                    format_month_brief(ctx.out(), m);
+                    return;
                 }
             } break;
             case chrono_specifier::month_full: {
                 if (is_classic) {
                     if (!m.ok()) { report_out_of_bounds_error(); }
-                    return format_month_full(ctx.out(), m);
+                    format_month_full(ctx.out(), m);
+                    return;
                 }
             } break;
-            case chrono_specifier::month_mm: return format_month_mm(ctx.out(), m);
+            case chrono_specifier::month_mm: format_month_mm(ctx.out(), m); return;
             default: break;
         }
     }
@@ -425,17 +427,20 @@ void format_day_dd(StrTy& out, std::chrono::day d) {
 template<typename StrTy>
 void format_day_dd_space(StrTy& out, std::chrono::day d) {
     const unsigned day = std::min(static_cast<unsigned>(d), 99U);
-    if (day >= 10) { return append_2digs(out, day); }
-    out += ' ';
-    out += '0' + day;
+    if (day < 10) {
+        out += ' ';
+        out += '0' + day;
+    } else {
+        append_2digs(out, day);
+    }
 }
 
 template<typename FmtCtx>
 void format_day(FmtCtx& ctx, std::chrono::day d, const chrono_specs& specs) {
     if (!specs.modifier) {
         switch (specs.spec) {
-            case chrono_specifier::day_zero: return format_day_dd(ctx.out(), d);
-            case chrono_specifier::day_space: return format_day_dd_space(ctx.out(), d);
+            case chrono_specifier::day_zero: format_day_dd(ctx.out(), d); return;
+            case chrono_specifier::day_space: format_day_dd_space(ctx.out(), d); return;
             default: break;
         }
     }
@@ -491,19 +496,19 @@ void format_weekday(FmtCtx& ctx, std::chrono::weekday wd, const chrono_specs& sp
         const bool is_classic = is_locale_classic(ctx.locale(), specs.opts);
         switch (specs.spec) {
             case chrono_specifier::weekday_brief: {
-                if (is_classic) { return format_weekday_brief(ctx.out(), wd); }
+                if (is_classic) {
+                    format_weekday_brief(ctx.out(), wd);
+                    return;
+                }
             } break;
             case chrono_specifier::weekday_full: {
-                if (is_classic) { return format_weekday_full(ctx.out(), wd); }
+                if (is_classic) {
+                    format_weekday_full(ctx.out(), wd);
+                    return;
+                }
             } break;
-            case chrono_specifier::weekday_1_7: {
-                ctx.out() += '0' + wd.iso_encoding();
-                return;
-            } break;
-            case chrono_specifier::weekday_0_6: {
-                ctx.out() += '0' + wd.c_encoding();
-                return;
-            } break;
+            case chrono_specifier::weekday_1_7: ctx.out() += '0' + wd.iso_encoding(); return;
+            case chrono_specifier::weekday_0_6: ctx.out() += '0' + wd.c_encoding(); return;
             default: break;
         }
     }
@@ -555,24 +560,24 @@ void format_date(FmtCtx& ctx, std::chrono::year_month_day ymd, const chrono_spec
         // --- year ---
         case chrono_specifier::century:
         case chrono_specifier::year_yy:
-        case chrono_specifier::year_yyyy: return format_year(ctx, ymd.year(), specs);
+        case chrono_specifier::year_yyyy: format_year(ctx, ymd.year(), specs); return;
         // --- month ---
         case chrono_specifier::month_brief:
         case chrono_specifier::month_full:
-        case chrono_specifier::month_mm: return format_month(ctx, ymd.month(), specs);
+        case chrono_specifier::month_mm: format_month(ctx, ymd.month(), specs); return;
         // --- day ---
         case chrono_specifier::day_zero:
-        case chrono_specifier::day_space: return format_day(ctx, ymd.day(), specs);
+        case chrono_specifier::day_space: format_day(ctx, ymd.day(), specs); return;
         // --- day of the week ---
         case chrono_specifier::weekday_brief:
         case chrono_specifier::weekday_full:
         case chrono_specifier::weekday_1_7:
-        case chrono_specifier::weekday_0_6: return format_weekday(ctx, std::chrono::weekday{ymd}, specs);
+        case chrono_specifier::weekday_0_6: format_weekday(ctx, std::chrono::weekday{ymd}, specs); return;
         // --- day/week of the year ---
-        case chrono_specifier::day_of_the_year: return format_day_of_the_year(ctx.out(), ymd);
+        case chrono_specifier::day_of_the_year: format_day_of_the_year(ctx.out(), ymd); return;
         // --- date ---
-        case chrono_specifier::year_month_day: return format_yyyy_mm_dd(ctx.out(), ymd);
-        case chrono_specifier::month_day_year: return format_mm_dd_yy(ctx.out(), ymd);
+        case chrono_specifier::year_month_day: format_yyyy_mm_dd(ctx.out(), ymd); return;
+        case chrono_specifier::month_day_year: format_mm_dd_yy(ctx.out(), ymd); return;
         default: break;
     }
     std::tm tm{};
@@ -659,15 +664,18 @@ void format_time(FmtCtx& ctx, std::chrono::hh_mm_ss<Duration> hms, const chrono_
     if (!specs.modifier) {
         const bool is_classic = is_locale_classic(ctx.locale(), specs.opts);
         switch (specs.spec) {
-            case chrono_specifier::hours: return format_hours(ctx.out(), hms.hours());
-            case chrono_specifier::hours_12: return format_hours_12(ctx.out(), hms.hours());
-            case chrono_specifier::minutes: return format_minutes(ctx.out(), hms.minutes());
-            case chrono_specifier::seconds: return format_seconds(ctx, hms, specs.opts);
+            case chrono_specifier::hours: format_hours(ctx.out(), hms.hours()); return;
+            case chrono_specifier::hours_12: format_hours_12(ctx.out(), hms.hours()); return;
+            case chrono_specifier::minutes: format_minutes(ctx.out(), hms.minutes()); return;
+            case chrono_specifier::seconds: format_seconds(ctx, hms, specs.opts); return;
             case chrono_specifier::hours_am_pm: {
-                if (is_classic) { return format_am_pm(ctx.out(), hms.hours()); }
+                if (is_classic) {
+                    format_am_pm(ctx.out(), hms.hours());
+                    return;
+                }
             } break;
-            case chrono_specifier::hours_minutes: return format_hh_mm(ctx.out(), hms);
-            case chrono_specifier::hours_minutes_seconds: return format_hh_mm_ss(ctx, hms, specs.opts);
+            case chrono_specifier::hours_minutes: format_hh_mm(ctx.out(), hms); return;
+            case chrono_specifier::hours_minutes_seconds: format_hh_mm_ss(ctx, hms, specs.opts); return;
             default: break;
         }
     }
@@ -682,10 +690,12 @@ template<typename FmtCtx, typename Duration>
 void format_date_time(FmtCtx& ctx, std::chrono::sys_time<Duration> t, const chrono_specs& specs) {
     const auto days = std::chrono::floor<std::chrono::days>(t);
     if (specs.spec >= chrono_specifier::century && specs.spec <= chrono_specifier::locale_date) {
-        return format_date(ctx, std::chrono::year_month_day{days}, specs);
+        format_date(ctx, std::chrono::year_month_day{days}, specs);
+        return;
     }
     if (specs.spec >= chrono_specifier::hours && specs.spec <= chrono_specifier::locale_time) {
-        return format_time(ctx, std::chrono::hh_mm_ss{t - days}, specs);
+        format_time(ctx, std::chrono::hh_mm_ss{t - days}, specs);
+        return;
     }
     std::tm tm{};
     make_tm_for_date(tm, std::chrono::year_month_day{days});
@@ -801,7 +811,10 @@ struct chrono_formatter {
 
     template<typename FmtCtx>
     void format_impl(FmtCtx& ctx, const Ty& val) const {
-        if (fmt_.empty()) { return DerivedFormatterTy::template format_value_default<FmtCtx>(ctx, val, opts_); }
+        if (fmt_.empty()) {
+            DerivedFormatterTy::template format_value_default<FmtCtx>(ctx, val, opts_);
+            return;
+        }
         auto it0 = fmt_.begin();
         auto it = it0;
         while (true) {
@@ -859,13 +872,15 @@ struct chrono_formatter {
 
     template<typename FmtCtx>
     void format(FmtCtx& ctx, const Ty& val) const {
-        if (opts_.width == 0) { return format_impl(ctx, val); }
+        if (opts_.width == 0) {
+            format_impl(ctx, val);
+            return;
+        }
         basic_dynbuffer<CharT> buf;
         auto buf_ctx = ctx.rebind(buf);
         format_impl(buf_ctx, val);
-        const unsigned len = static_cast<unsigned>(buf.size());
         const auto fn = [&buf](typename FmtCtx::output_type& out) { out.append(buf.data(), buf.size()); };
-        return opts_.width > len ? append_adjusted(ctx.out(), fn, len, opts_) : fn(ctx.out());
+        append_adjusted(ctx.out(), fn, buf.size(), opts_);
     }
 };
 
@@ -956,11 +971,13 @@ struct formatter<std::chrono::month, CharT>
     static void format_value_default(FmtCtx& ctx, value_type m, fmt_opts opts) {
         if (m.ok()) {
             if (fmt_chrono::is_locale_classic(ctx.locale(), opts)) {
-                return fmt_chrono::format_month_brief(ctx.out(), m);
+                fmt_chrono::format_month_brief(ctx.out(), m);
+                return;
             }
             std::tm tm{};
             tm.tm_mon = static_cast<unsigned>(m) - 1;
-            return fmt_chrono::format_locale(ctx, tm, 'b', '\0', opts);
+            fmt_chrono::format_locale(ctx, tm, 'b', '\0', opts);
+            return;
         }
         sconv::fmt_integer(ctx.out(), static_cast<unsigned>(m));
         ctx.out() += string_literal<CharT, ' ', 'i', 's', ' ', 'n', 'o', 't', ' ', 'a', ' ', 'v', 'a', 'l', 'i', 'd',
@@ -1016,11 +1033,13 @@ struct formatter<std::chrono::weekday, CharT>
     static void format_value_default(FmtCtx& ctx, value_type wd, fmt_opts opts) {
         if (wd.ok()) {
             if (fmt_chrono::is_locale_classic(ctx.locale(), opts)) {
-                return fmt_chrono::format_weekday_brief(ctx.out(), wd);
+                fmt_chrono::format_weekday_brief(ctx.out(), wd);
+                return;
             }
             std::tm tm{};
             tm.tm_wday = wd.c_encoding();
-            return fmt_chrono::format_locale(ctx, tm, 'a', '\0', opts);
+            fmt_chrono::format_locale(ctx, tm, 'a', '\0', opts);
+            return;
         }
         sconv::fmt_integer(ctx.out(), wd.c_encoding());
         ctx.out() += string_literal<CharT, ' ', 'i', 's', ' ', 'n', 'o', 't', ' ', 'a', ' ', 'v', 'a', 'l', 'i', 'd',
