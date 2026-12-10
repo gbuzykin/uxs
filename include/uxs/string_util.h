@@ -141,7 +141,7 @@ UXS_CONSTEXPR std::basic_string_view<est::iterator_value_t<Iter>> to_string_view
     } else {
 #endif  // __cplusplus >= 202002L
         const std::size_t size = static_cast<std::size_t>(last - first);
-        if (!size) { return {}; }
+        if (size == 0) { return {}; }
         return std::basic_string_view<est::iterator_value_t<Iter>>(&*first, size);
 #if __cplusplus >= 202002L
     }

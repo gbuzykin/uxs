@@ -79,7 +79,7 @@ void deserialize_db_value(bibuf& is, db::basic_value<CharT, Alloc>& v) {
             auto chain = value_type::make_node_chain(al);
             x.extract_all(chain);
             x.reserve(db::object_tag, static_cast<std::size_t>(sz));
-            for (; sz; --sz) {
+            for (; sz != 0; --sz) {
                 const auto make_node = [&is, &al, &chain](std::uint64_t key_sz) {
                     if (!chain.empty()) {
                         auto node = chain.pop_front();

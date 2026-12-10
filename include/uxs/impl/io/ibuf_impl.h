@@ -44,7 +44,7 @@ auto basic_ibuf<CharT>::read_with_endian(est::span<char_type> s, size_type eleme
 
 template<typename CharT>
 auto basic_ibuf<CharT>::skip(size_type count) -> size_type {
-    if (!count) { return 0; }
+    if (count == 0) { return 0; }
     const size_type count0 = count;
     for (size_type n_avail = avail(); count > n_avail; n_avail = avail()) {
         pos_ = capacity_;

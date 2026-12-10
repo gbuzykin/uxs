@@ -22,7 +22,7 @@ basic_iobuf<CharT>& basic_iobuf<CharT>::write_with_endian(est::span<const char_t
 
 template<typename CharT>
 basic_iobuf<CharT>& basic_iobuf<CharT>::fill_n(size_type count, char_type ch) {
-    if (!count) { return *this; }
+    if (count == 0) { return *this; }
     for (size_type n_avail = this->avail(); count > n_avail; n_avail = this->avail()) {
         std::fill_n(curr(), n_avail, ch);
         this->setpos(this->capacity());

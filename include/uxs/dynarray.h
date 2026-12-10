@@ -536,7 +536,7 @@ auto dynarray_base<Ty, Alloc>::erase(const_iterator first, const_iterator last) 
 template<typename Ty, typename Alloc>
 void dynarray_base<Ty, Alloc>::tidy() noexcept {
     endp_ = destruct_items(data_, endp_);
-    if ((capacity_ & 1) != 0) { alloc_traits::deallocate(*this, data_, capacity_); }
+    if (est::is_odd(capacity_)) { alloc_traits::deallocate(*this, data_, capacity_); }
 }
 
 template<typename Ty, typename Alloc>

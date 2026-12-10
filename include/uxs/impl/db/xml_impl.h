@@ -20,6 +20,8 @@ extern int accept[];
 
 namespace detail {
 
+using char_tbl_t = uxs::detail::char_tbl_t;
+
 [[noreturn]] inline void report_inf_of_nan_error() { throw xml_error("floating point number is inf of nan"); }
 
 template<typename CharT>
@@ -53,7 +55,7 @@ std::int8_t get_next_state_dispatch(int state, CharT ch, std::true_type /* one b
 
 template<typename CharT>
 std::int8_t get_next_state_dispatch(int state, CharT ch, std::false_type /* one byte */) noexcept {
-    if ((ch & ~0xff) != 0) { return -1; }
+    if (char_tbl_t::is_wide(ch)) { return -1; }
     return lex_detail::Dtran[lex_detail::dtran_width * state + lex_detail::symb2meta[static_cast<std::uint8_t>(ch)]];
 }
 
@@ -69,7 +71,7 @@ lex_token_t char_to_token_dispatch(CharT ch, std::true_type /* one byte */) noex
 
 template<typename CharT>
 lex_token_t char_to_token_dispatch(CharT ch, std::false_type /* one byte */) noexcept {
-    if ((ch & ~0xff) != 0) { return lex_token_t::wide_char; }
+    if (char_tbl_t::is_wide(ch)) { return lex_token_t::wide_char; }
     return static_cast<lex_token_t>(static_cast<std::uint8_t>(ch));
 }
 
@@ -84,7 +86,6 @@ CharT* normalize_string(CharT* dst, const CharT* first, const CharT* last) {
     for (; first != last; ++dst) {
         if (*first == '\n') {
             ++first;
-            using char_tbl_t = uxs::detail::char_tbl_t;
             while (dst != dst0 && char_tbl_t::has_bits(*(dst - 1), char_tbl_t::bits::json_ws)) { --dst; }
             while (first != last && char_tbl_t::has_bits(*first, char_tbl_t::bits::json_ws)) { ++first; }
             *dst = ' ';
@@ -102,7 +103,6 @@ lex_token_t lexer<CharT>::lex(string_view_type& lval) {
     bool need_to_normalize_string = false;
 
     while (in.peek() != ibuf::traits_type::eof()) {
-        using char_tbl_t = uxs::detail::char_tbl_t;
         std::int8_t state = 0;
 
         if (string_quot == is_not_a_string) {
@@ -600,7 +600,6 @@ void write_text(basic_membuffer<OutCharT>& out, std::basic_string_view<CharT> te
     std::basic_string_view<OutCharT> special;
     auto it0 = text.begin();
     for (auto it = it0; it != text.end(); ++it) {
-        using char_tbl_t = uxs::detail::char_tbl_t;
         if (!char_tbl_t::has_bits(*it, char_tbl_t::bits::xml_special) && *it != '>') { continue; }
         switch (*it) {
             case '&': special = string_literal<OutCharT, '&', 'a', 'm', 'p', ';'>{}(); break;
