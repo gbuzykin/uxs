@@ -63,7 +63,8 @@ UXS_CONSTEXPR from_utf_result<InputIt> from_utf8(InputIt first, InputIt last, st
         if (first == last || (*first & 0xc0) != 0x80) { return {first0, utf_errc::invalid}; }
         result = (result << 6) | static_cast<std::uint32_t>(*first & 0x3f);
         ++first;
-    } while (--count > 0);
+        --count;
+    } while (count > 0);
     if (!is_utf_wellformed(result)) { return {first0, utf_errc::invalid}; }
     code = result;
     return {first, utf_errc::wellformed};
@@ -101,7 +102,8 @@ UXS_CONSTEXPR to_utf_result<OutputIt> to_utf8(std::uint32_t code, OutputIt out) 
     }
     const unsigned n_written = count;
     do {
-        *out = ch[--count];
+        --count;
+        *out = ch[count];
         ++out;
     } while (count > 0);
     return {std::move(out), n_written};
@@ -138,7 +140,8 @@ UXS_CONSTEXPR to_utf_result<OutputIt> to_utf16(std::uint32_t code, OutputIt out)
     }
     const unsigned n_written = count;
     do {
-        *out = parts[--count];
+        --count;
+        *out = parts[count];
         ++out;
     } while (count > 0);
     return {std::move(out), n_written};

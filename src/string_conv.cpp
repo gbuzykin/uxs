@@ -217,11 +217,11 @@ inline std::uint64_t bignum_addmul(std::uint64_t* x, const std::uint64_t* y, uns
     assert(sz);
     std::uint64_t higher = 0;
     std::uint64_t* x0 = x;
-    x += sz - 1, y += sz;
-    one_bit_t carry = add64_carry(*x, umul128(*--y, mul, higher), *x);
+    x += sz - 1, y += sz - 1;
+    one_bit_t carry = add64_carry(*x, umul128(*y, mul, higher), *x);
     while (x != x0) {
-        --x;
-        carry = add64_carry(*x, umul128(*--y, mul, higher, higher), *x, carry);
+        --x, --y;
+        carry = add64_carry(*x, umul128(*y, mul, higher, higher), *x, carry);
     }
     return higher + carry;
 }
@@ -521,7 +521,8 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
         exp2 -= denominator.exp;
     } else {
         if (index > 0) {
-            if (--index >= bigpow10_tbl_size) { return static_cast<std::uint64_t>(exp_max) << bpm; }  // infinity
+            --index;
+            if (index >= bigpow10_tbl_size) { return static_cast<std::uint64_t>(exp_max) << bpm; }  // infinity
             const bignum_t multiplier = get_bigpow10(index);
             sz_num = bignum_trim_unused(m10 + 1, sz_num);
             bignum_mul_vec(m10, multiplier.x, sz_num + 1, multiplier.sz);
@@ -985,7 +986,9 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
     };
 
     if (index > 0) {
-        bignum_t denominator = get_bigpow10(--index);
+        --index;
+
+        bignum_t denominator = get_bigpow10(index);
         const unsigned shift = fp2.exp - denominator.exp;
 
         num[0] = fp2.m << shift;
@@ -995,7 +998,10 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
         gen_first_digit_pack(digs, digs_first_len);
 
         sz_num = denominator.sz;
-        while (n_digs > 0 && (sz_num = bignum_trim_unused(num, sz_num))) {
+        while (n_digs > 0) {
+            sz_num = bignum_trim_unused(num, sz_num);
+            if (sz_num == 0) { break; }
+
             assert(index >= 0);
             const unsigned digs_len = std::min(n_digs, digs_per_64);
             if (digs_len < digs_per_64) {
@@ -1010,6 +1016,7 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
             } else {  // division will be not needed in this case (division by 1)
                 digs = bignum_shift_left(num, sz_num, 1 + denominator.exp);
             }
+
             std::fill_n(p, gen_digits(p, digs, digs_len), '0');
             p += digs_len;
             n_digs -= digs_len;
@@ -1030,9 +1037,13 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
 
         gen_first_digit_pack(digs, digs_first_len);
 
-        while (n_digs > 0 && (sz_num = bignum_trim_unused(num, sz_num))) {
+        while (n_digs > 0) {
+            sz_num = bignum_trim_unused(num, sz_num);
+            if (sz_num == 0) { break; }
+
             const unsigned digs_len = std::min(n_digs, digs_per_64);
             digs = bignum_mul(num, sz_num, get_pow10(digs_len));
+
             std::fill_n(p, gen_digits(p, digs, digs_len), '0');
             p += digs_len;
             n_digs -= digs_len;
@@ -1045,20 +1056,22 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
 
     if (n_digs) {
         --n_digs;
-    } else if (*--p > '5' ||
-               (*p == '5' && (((*(p - 1) - '0') & 1) || bignum_trim_unused(num, sz_num) /* nearest even */))) {
-        // round to upper value
-        while (*(p - 1) == '9') {  // trailing zero
-            --p;
-            ++n_digs;
-            if (p == digs_buf_) {
-                ++exp_;
-                *p++ = '0';
-                if (fp_fmt != fmt_flags::fixed) { --n_digs; }
-                break;
+    } else {
+        --p;
+        if (*p > '5' || (*p == '5' && (((*(p - 1) - '0') & 1) || bignum_trim_unused(num, sz_num) /* nearest even */))) {
+            // round to upper value
+            while (*(p - 1) == '9') {  // trailing zero
+                --p;
+                ++n_digs;
+                if (p == digs_buf_) {
+                    ++exp_;
+                    *p++ = '0';
+                    if (fp_fmt != fmt_flags::fixed) { --n_digs; }
+                    break;
+                }
             }
+            ++*(p - 1);
         }
-        ++*(p - 1);
     }
 
     // Note: `n_digs` is trailing zero count
