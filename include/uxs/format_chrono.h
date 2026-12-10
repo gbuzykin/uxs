@@ -99,7 +99,7 @@ struct local_time_format_t {
 
 template<typename... CharTs>
 constexpr bool check_modifier(char modifier) noexcept {
-    return !modifier;
+    return modifier == '\0';
 }
 
 template<typename... CharTs>
@@ -334,7 +334,7 @@ void format_year_yyyy(StrTy& out, std::chrono::year y) {
 
 template<typename FmtCtx>
 void format_year(FmtCtx& ctx, std::chrono::year y, const chrono_specs& specs) {
-    if (!specs.modifier) {
+    if (specs.modifier == '\0') {
         switch (specs.spec) {
             case chrono_specifier::century: format_century(ctx.out(), y); return;
             case chrono_specifier::year_yy: format_year_yy(ctx.out(), y); return;
@@ -396,7 +396,7 @@ void format_month_mm(StrTy& out, std::chrono::month m) {
 
 template<typename FmtCtx>
 void format_month(FmtCtx& ctx, std::chrono::month m, const chrono_specs& specs) {
-    if (!specs.modifier) {
+    if (specs.modifier == '\0') {
         const bool is_classic = is_locale_classic(ctx.locale(), specs.opts);
         switch (specs.spec) {
             case chrono_specifier::month_brief: {
@@ -443,7 +443,7 @@ void format_day_dd_space(StrTy& out, std::chrono::day d) {
 
 template<typename FmtCtx>
 void format_day(FmtCtx& ctx, std::chrono::day d, const chrono_specs& specs) {
-    if (!specs.modifier) {
+    if (specs.modifier == '\0') {
         switch (specs.spec) {
             case chrono_specifier::day_zero: format_day_dd(ctx.out(), d); return;
             case chrono_specifier::day_space: format_day_dd_space(ctx.out(), d); return;
@@ -498,7 +498,7 @@ void format_weekday_full(StrTy& out, std::chrono::weekday wd) {
 template<typename FmtCtx>
 void format_weekday(FmtCtx& ctx, std::chrono::weekday wd, const chrono_specs& specs) {
     if (!wd.ok()) { report_out_of_bounds_error(); }
-    if (!specs.modifier) {
+    if (specs.modifier == '\0') {
         const bool is_classic = is_locale_classic(ctx.locale(), specs.opts);
         switch (specs.spec) {
             case chrono_specifier::weekday_brief: {
@@ -667,7 +667,7 @@ void make_tm_for_time(std::tm& tm, std::chrono::hh_mm_ss<Duration> hms) {
 template<typename FmtCtx, typename Duration>
 void format_time(FmtCtx& ctx, std::chrono::hh_mm_ss<Duration> hms, const chrono_specs& specs) {
     if (hms.is_negative()) { ctx.out() += '-'; }
-    if (!specs.modifier) {
+    if (specs.modifier == '\0') {
         const bool is_classic = is_locale_classic(ctx.locale(), specs.opts);
         switch (specs.spec) {
             case chrono_specifier::hours: format_hours(ctx.out(), hms.hours()); return;
@@ -722,7 +722,7 @@ void format_time_zone(StrTy& out, std::chrono::seconds offset, const chrono_spec
     std::chrono::hh_mm_ss hms{offset};
     out += hms.is_negative() ? '-' : '+';
     fmt_chrono::append_2digs(out, static_cast<int>(hms.hours().count() % 100));
-    if (specs.modifier) { out += ':'; }
+    if (specs.modifier != '\0') { out += ':'; }
     fmt_chrono::append_2digs(out, static_cast<int>(hms.minutes().count()));
 }
 

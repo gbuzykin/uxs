@@ -96,7 +96,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
             } else {
                 for (const int argc1 = val.is_multiple() ? 0 : argc - 1; argc > argc1; --argc, ++argv) {
                     const std::basic_string_view<CharT> arg(*argv + n_prefix);
-                    if ((!n_prefix && find_option_by_key(arg) != cmd->opt_map_.end()) || !val.get_handler()(arg)) {
+                    if ((n_prefix == 0 && find_option_by_key(arg) != cmd->opt_map_.end()) || !val.get_handler()(arg)) {
                         break;
                     }
                     n_prefix = 0;
@@ -124,7 +124,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
             for (const auto& val : opt.get_values()) {
                 if (parse_value(*val, n_prefix)) {
                     n_prefix = 0;
-                } else if (n_prefix || !val->is_optional()) {
+                } else if (n_prefix != 0 || !val->is_optional()) {
                     return {parsing_status::invalid_value, argc0 - argc, &*val};
                 }
             }
@@ -142,7 +142,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
                     }
                     break;
                 }
-                if (val->is_optional() || count_multiple) {
+                if (val->is_optional() || count_multiple != 0) {
                     ++val_it;
                     count_multiple = 0;
                 } else {
@@ -154,7 +154,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
         }
     }
 
-    if (count_multiple) { ++val_it; }
+    if (count_multiple != 0) { ++val_it; }
 
     while (val_it != cmd->values_.end()) {
         const auto& val = *val_it++;

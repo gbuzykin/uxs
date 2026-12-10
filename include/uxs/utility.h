@@ -171,6 +171,11 @@ struct array_element<Ty, std::void_t<std::remove_cvref_t<decltype(std::declval<T
 template<typename Ty>
 using array_element_t = typename array_element<Ty>::type;
 
+template<typename Ty, typename = std::enable_if_t<std::is_integral<Ty>::value>>
+UXS_CONSTEXPR bool is_odd(Ty v) noexcept {
+    return (v & 1) != 0;
+}
+
 struct identity {
     using is_transparent = int;
     template<typename Ty>

@@ -207,7 +207,7 @@ class basic_dynbuffer_base : protected std::allocator_traits<Alloc>::template re
     using allocator_type = Alloc;
 
     ~basic_dynbuffer_base() {
-        if ((this->capacity() & 1) != 0) { alloc_traits::deallocate(*this, this->data(), this->capacity()); }
+        if (est::is_odd(this->capacity())) { alloc_traits::deallocate(*this, this->data(), this->capacity()); }
     }
 
     allocator_type get_allocator() const noexcept { return allocator_type(*this); }
@@ -244,7 +244,7 @@ class basic_dynbuffer_base : protected std::allocator_traits<Alloc>::template re
         const size_type capacity = self.eval_new_capacity(extra);
         CharT* data = alloc_traits::allocate(self, capacity);
         if (!buf.empty()) { std::memcpy(data, buf.data(), buf.size() * sizeof(CharT)); }
-        if ((buf.capacity() & 1) != 0) { alloc_traits::deallocate(self, buf.data(), buf.capacity()); }
+        if (est::is_odd(buf.capacity())) { alloc_traits::deallocate(self, buf.data(), buf.capacity()); }
         self.reset(data, buf.size(), capacity);
         return buf.avail();
     }
