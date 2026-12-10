@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-bool uxs::is_utf_printable(std::uint32_t code) noexcept {
+bool uxs::is_utf_printable_others(std::uint32_t code) noexcept {
     static UXS_CONSTEXPR_DATA std::uint32_t v[] = {
         0x12,       0x1d4,      0x38b,      0x392,      0x394,      0x395,      0x396,      0x397,      0x398,
         0x399,      0x39a,      0x39b,      0x39c,      0x39d,      0x39e,      0x39f,      0x3a0,      0x3a1,

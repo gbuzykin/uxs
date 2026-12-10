@@ -381,7 +381,8 @@ inline unsigned calc_len_with_grouping(unsigned len, std::string_view grouping) 
     for (const char ch : grouping) {
         grp = ch > 0 ? ch : 1;
         if (n <= grp) { return len; }
-        n -= grp, ++len;
+        n -= grp;
+        ++len;
     }
     return len + ((n - 1) / grp);
 }
@@ -636,7 +637,7 @@ UXS_FORCE_INLINE unsigned gen_digits(CharT* p, std::uint64_t v, unsigned pos) no
 template<typename CharT>
 UXS_FORCE_INLINE std::uint32_t gen_digits_n(CharT* p, std::uint32_t v, unsigned n, unsigned pos) noexcept {
     using char_tbl_t = uxs::detail::char_tbl_t;
-    while (n >= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))), n -= 2; }
+    for (; n >= 2; n -= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))); }
     if (n) { p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(v)); }
     return v;
 }
@@ -645,8 +646,8 @@ template<typename CharT>
 UXS_FORCE_INLINE std::uint64_t gen_digits_n(CharT* p, std::uint64_t v, unsigned n, unsigned pos) noexcept {
     using char_tbl_t = uxs::detail::char_tbl_t;
     if (v > std::numeric_limits<std::uint32_t>::max()) {
-        while (n >= 8) { pos = gen_digits_8(p, static_cast<std::uint32_t>(divmod<100000000U>(v)), pos), n -= 8; }
-        while (n >= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))), n -= 2; }
+        for (; n >= 8; n -= 8) { pos = gen_digits_8(p, static_cast<std::uint32_t>(divmod<100000000U>(v)), pos); }
+        for (; n >= 2; n -= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))); }
         if (n) { p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(v)); }
         return v;
     }
@@ -828,7 +829,10 @@ void fp_hex_fmt_t::generate(CharT* p, unsigned pos, bool uppercase, CharT dec_po
     // generate exponent
     int exp2 = exp_;
     char exp_sign = '+';
-    if (exp2 < 0) { exp_sign = '-', exp2 = -exp2; }
+    if (exp2 < 0) {
+        exp_sign = '-';
+        exp2 = -exp2;
+    }
     pos = gen_digits(p, static_cast<unsigned>(exp2), pos);
     p[--pos] = exp_sign;
     p[--pos] = uppercase ? 'P' : 'p';
@@ -938,7 +942,10 @@ void fp_dec_fmt_t::generate_scientific(CharT* p, unsigned pos, bool uppercase, C
     using char_tbl_t = uxs::detail::char_tbl_t;
     int exp10 = exp_;
     char exp_sign = '+';
-    if (exp10 < 0) { exp_sign = '-', exp10 = -exp10; }
+    if (exp10 < 0) {
+        exp_sign = '-';
+        exp10 = -exp10;
+    }
     if (exp10 < 100) {
         copy2(&p[pos -= 2], char_tbl_t::digs100(exp10));
     } else {
