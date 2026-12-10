@@ -238,8 +238,10 @@ struct parse_context_utils {
 
     template<typename InputIt, typename Ty>
     static UXS_CONSTEXPR InputIt parse_number(InputIt first, InputIt last, Ty& num) {
-        for (unsigned dig = 0; first != last && (dig = dig_v{}(*first)) < 10; ++first) {
-            Ty num0 = num;
+        for (; first != last; ++first) {
+            const unsigned dig = dig_v{}(*first);
+            if (dig >= 10) { break; }
+            const Ty num0 = num;
             num = 10 * num + dig;
             if (num < num0) { report_integer_out_of_range_error(); }
         }
@@ -253,12 +255,13 @@ struct parse_context_utils {
         if (it == ctx.end()) { return {it, false}; }
         if (*it == '}') {
             id = ctx.next_arg_id();
-        } else if ((id = dig_v{}(*it)) < 10) {
+        } else {
+            const unsigned dig = dig_v{}(*it);
+            if (dig >= 10) { return {it, false}; }
+            id = dig;
             it = parse_number(it + 1, ctx.end(), id);
             ctx.check_arg_id(id);
             if (it == ctx.end() || *it != '}') { return {it, false}; }
-        } else {
-            return {it, false};
         }
         ctx.get_dynamic_integral(id, param);
         return {it + 1, true};
@@ -267,9 +270,9 @@ struct parse_context_utils {
     template<typename ParseCtx, typename Ty>
     static UXS_CONSTEXPR std::pair<typename ParseCtx::iterator, bool> parse_integral_parameter(
         ParseCtx& ctx, typename ParseCtx::iterator it, Ty& param) {
-        unsigned dig = 0;
         if (it == ctx.end()) { return {it, false}; }
-        if ((dig = dig_v{}(*it)) < 10) {
+        const unsigned dig = dig_v{}(*it);
+        if (dig < 10) {
             param = static_cast<Ty>(dig);
             it = parse_number(it + 1, ctx.end(), param);
         } else if (*it == '{') {
@@ -292,36 +295,31 @@ struct parse_context_utils {
         state_t state = state_t::adjustment;
 
         if (it + 1 != ctx.end()) {
+#define UXS_FMT_SPECIFIER_CASE(add_flag) \
+    state = state_t::width; \
+    opts.flags |= add_flag; \
+    opts.fill = *it; \
+    it += 2
             switch (*(it + 1)) {  // adjustment with fill character
-                case '<': {
-                    opts.fill = *it, opts.flags |= fmt_flags::left;
-                    it += 2, state = state_t::width;
-                } break;
-                case '^': {
-                    opts.fill = *it, opts.flags |= fmt_flags::internal;
-                    it += 2, state = state_t::width;
-                } break;
-                case '>': {
-                    opts.fill = *it, opts.flags |= fmt_flags::right;
-                    it += 2, state = state_t::width;
-                } break;
+                case '<': UXS_FMT_SPECIFIER_CASE(fmt_flags::left); break;
+                case '^': UXS_FMT_SPECIFIER_CASE(fmt_flags::internal); break;
+                case '>': UXS_FMT_SPECIFIER_CASE(fmt_flags::right); break;
                 default: break;
             }
+#undef UXS_FMT_SPECIFIER_CASE
         }
 
         while (it != ctx.end()) {
             switch (*it) {
-#define UXS_FMT_SPECIFIER_CASE(next_state, action) \
-    if (state < next_state) { \
-        action; \
-        state = next_state; \
-        break; \
-    } \
-    return it
+#define UXS_FMT_SPECIFIER_CASE(add_flag) \
+    if (state >= state_t::width) { return it; } \
+    state = state_t::width; \
+    opts.flags |= add_flag; \
+    ++it
                 // adjustment
-                case '<': UXS_FMT_SPECIFIER_CASE(state_t::width, (opts.flags |= fmt_flags::left, ++it));
-                case '^': UXS_FMT_SPECIFIER_CASE(state_t::width, (opts.flags |= fmt_flags::internal, ++it));
-                case '>': UXS_FMT_SPECIFIER_CASE(state_t::width, (opts.flags |= fmt_flags::right, ++it));
+                case '<': UXS_FMT_SPECIFIER_CASE(fmt_flags::left); break;
+                case '^': UXS_FMT_SPECIFIER_CASE(fmt_flags::internal); break;
+                case '>': UXS_FMT_SPECIFIER_CASE(fmt_flags::right); break;
 #undef UXS_FMT_SPECIFIER_CASE
 
                 // width
@@ -360,55 +358,54 @@ struct parse_context_utils {
         state_t state = state_t::adjustment;
 
         if (it + 1 != ctx.end()) {
+#define UXS_FMT_SPECIFIER_CASE(add_flag) \
+    state = state_t::sign; \
+    opts.flags |= add_flag; \
+    opts.fill = *it; \
+    it += 2
             switch (*(it + 1)) {  // adjustment with fill character
-                case '<': {
-                    opts.fill = *it, opts.flags |= fmt_flags::left;
-                    it += 2, state = state_t::sign;
-                } break;
-                case '^': {
-                    opts.fill = *it, opts.flags |= fmt_flags::internal;
-                    it += 2, state = state_t::sign;
-                } break;
-                case '>': {
-                    opts.fill = *it, opts.flags |= fmt_flags::right;
-                    it += 2, state = state_t::sign;
-                } break;
+                case '<': UXS_FMT_SPECIFIER_CASE(fmt_flags::left); break;
+                case '^': UXS_FMT_SPECIFIER_CASE(fmt_flags::internal); break;
+                case '>': UXS_FMT_SPECIFIER_CASE(fmt_flags::right); break;
                 default: break;
             }
+#undef UXS_FMT_SPECIFIER_CASE
         }
 
         while (it != ctx.end()) {
             switch (*it) {
-#define UXS_FMT_SPECIFIER_CASE(next_state, action) \
-    if (state < next_state) { \
-        action; \
-        state = next_state; \
-        break; \
-    } \
-    return it
+#define UXS_FMT_SPECIFIER_CASE(next_state, add_flag) \
+    if (state >= next_state) { return it; } \
+    state = next_state; \
+    opts.flags |= add_flag; \
+    ++it
                 // adjustment
-                case '<': UXS_FMT_SPECIFIER_CASE(state_t::sign, (opts.flags |= fmt_flags::left, ++it));
-                case '^': UXS_FMT_SPECIFIER_CASE(state_t::sign, (opts.flags |= fmt_flags::internal, ++it));
-                case '>': UXS_FMT_SPECIFIER_CASE(state_t::sign, (opts.flags |= fmt_flags::right, ++it));
+                case '<': UXS_FMT_SPECIFIER_CASE(state_t::sign, fmt_flags::left); break;
+                case '^': UXS_FMT_SPECIFIER_CASE(state_t::sign, fmt_flags::internal); break;
+                case '>': UXS_FMT_SPECIFIER_CASE(state_t::sign, fmt_flags::right); break;
 
                 // sign specifiers
-                case '-': UXS_FMT_SPECIFIER_CASE(state_t::alternate, (opts.flags |= fmt_flags::sign_neg, ++it));
-                case '+': UXS_FMT_SPECIFIER_CASE(state_t::alternate, (opts.flags |= fmt_flags::sign_pos, ++it));
-                case ' ': UXS_FMT_SPECIFIER_CASE(state_t::alternate, (opts.flags |= fmt_flags::sign_align, ++it));
+                case '-': UXS_FMT_SPECIFIER_CASE(state_t::alternate, fmt_flags::sign_neg); break;
+                case '+': UXS_FMT_SPECIFIER_CASE(state_t::alternate, fmt_flags::sign_pos); break;
+                case ' ': UXS_FMT_SPECIFIER_CASE(state_t::alternate, fmt_flags::sign_align); break;
 
                 // alternate
-                case '#': UXS_FMT_SPECIFIER_CASE(state_t::leading_zeroes, (opts.flags |= fmt_flags::alternate, ++it));
+                case '#': UXS_FMT_SPECIFIER_CASE(state_t::leading_zeroes, fmt_flags::alternate); break;
 
                 // leading zeroes
-                case '0': UXS_FMT_SPECIFIER_CASE(state_t::width, (opts.flags |= fmt_flags::leading_zeroes, ++it));
+                case '0': UXS_FMT_SPECIFIER_CASE(state_t::width, fmt_flags::leading_zeroes); break;
+#undef UXS_FMT_SPECIFIER_CASE
 
+#define UXS_FMT_SPECIFIER_CASE(next_state) \
+    if (state >= next_state) { return it; } \
+    state = next_state
                 // width
-                case '{':
-                    UXS_FMT_SPECIFIER_CASE(state_t::precision, {
-                        const auto result = parse_dynamic_integral_parameter(ctx, it + 1, opts.width);
-                        if (!result.second) { return it; }
-                        it = result.first;
-                    });
+                case '{': {
+                    UXS_FMT_SPECIFIER_CASE(state_t::precision);
+                    const auto result = parse_dynamic_integral_parameter(ctx, it + 1, opts.width);
+                    if (!result.second) { return it; }
+                    it = result.first;
+                } break;
                 case '1':
                 case '2':
                 case '3':
@@ -417,24 +414,27 @@ struct parse_context_utils {
                 case '6':
                 case '7':
                 case '8':
-                case '9':
-                    UXS_FMT_SPECIFIER_CASE(state_t::precision, {
-                        opts.width = static_cast<unsigned>(*it - '0');
-                        it = parse_number(it + 1, ctx.end(), opts.width);
-                    });
+                case '9': {
+                    UXS_FMT_SPECIFIER_CASE(state_t::precision);
+                    opts.width = static_cast<unsigned>(*it - '0');
+                    it = parse_number(it + 1, ctx.end(), opts.width);
+                } break;
 
                 // precision
-                case '.':
-                    UXS_FMT_SPECIFIER_CASE(state_t::locale, {
-                        opts.prec = 0;  // specified
-                        const auto result = parse_integral_parameter(ctx, it + 1, opts.prec);
-                        if (!result.second) { return it; }
-                        it = result.first;
-                    });
+                case '.': {
+                    UXS_FMT_SPECIFIER_CASE(state_t::locale);
+                    opts.prec = 0;  // specified
+                    const auto result = parse_integral_parameter(ctx, it + 1, opts.prec);
+                    if (!result.second) { return it; }
+                    it = result.first;
+                } break;
 #undef UXS_FMT_SPECIFIER_CASE
 
                 // locale
-                case 'L': opts.flags |= fmt_flags::localize; return it + 1;
+                case 'L': {
+                    opts.flags |= fmt_flags::localize;
+                    return it + 1;
+                } break;
 
                 default: return it;
             }
@@ -499,12 +499,14 @@ UXS_CONSTEXPR void parse_format(ParseCtx& ctx, OnTextFn&& on_text_fn, OnArgFn&& 
         it0 = ++it;
         if (it != ctx.end() && *(it - 1) == '{' && *it != '{') {
             std::size_t arg_id = 0;
-            if ((arg_id = dig_v{}(*it)) < 10) {
+            const unsigned dig = dig_v{}(*it);
+            if (dig >= 10) {
+                arg_id = ctx.next_arg_id();
+            } else {
+                arg_id = dig;
                 it = ParseCtx::parse_number(it + 1, ctx.end(), arg_id);
                 ctx.check_arg_id(arg_id);
                 if (it == ctx.end()) { ParseCtx::report_syntax_error(); }
-            } else {
-                arg_id = ctx.next_arg_id();
             }
             ctx.advance_to(it);
             it = on_arg_fn(ctx, arg_id);

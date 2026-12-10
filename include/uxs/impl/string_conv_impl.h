@@ -93,19 +93,24 @@ const CharT* starts_with(const CharT* p, const CharT* end, std::basic_string_vie
 template<typename CharT>
 parse_result<bool, CharT> parse_boolean(const CharT* p, const CharT* end) noexcept {
     if (p == end) { return {false, p, sconv_errc::empty}; }
-    bool val = false;
-    unsigned dig = 0;
+
     const CharT* p0 = p;
-    if ((p = starts_with(p, end, default_numpunct<CharT>().truename(false))) != p0) {
-        val = true;
-    } else if ((p = starts_with(p, end, default_numpunct<CharT>().falsename(false))) != p0) {
-    } else if ((dig = dig_v{}(*p)) < 10) {
-        do {
-            if (dig) { val = true; }
-        } while (++p != end && (dig = dig_v{}(*p)) < 10);
-    } else {
-        return {false, p0, sconv_errc::invalid};
+    p = starts_with(p, end, default_numpunct<CharT>().truename(false));
+    if (p != p0) { return {true, p, sconv_errc::ok}; }
+
+    p = starts_with(p, end, default_numpunct<CharT>().falsename(false));
+    if (p != p0) { return {false, p, sconv_errc::ok}; }
+
+    unsigned dig = dig_v{}(*p);
+    if (dig >= 10) { return {false, p0, sconv_errc::invalid}; }
+
+    bool val = (dig != 0);
+    while (++p != end) {
+        dig = dig_v{}(*p);
+        if (dig >= 10) { break; }
+        if (dig != 0) { val = true; }
     }
+
     return {val, p, sconv_errc::ok};
 }
 
@@ -115,27 +120,36 @@ parse_result<Ty, CharT> parse_signed_integer_common(const CharT* p, const CharT*
     using unsigned_ty = typename std::make_unsigned<Ty>::type;
     if (p == end) { return {0, p, sconv_errc::empty}; }
 
+    bool negative = false;
+
     const CharT* p0 = p;
-    bool neg = false;
     if (*p == '+') {
         ++p;  // skip positive sign
     } else if (*p == '-') {
-        ++p, neg = true;  // negative sign
+        negative = true;  // negative sign
+        ++p;
     }
 
-    unsigned dig = 0;
-    if (p == end || (dig = dig_v{}(*p)) >= 10) { return {0, p0, sconv_errc::invalid}; }
+    if (p == end) { return {0, p0, sconv_errc::invalid}; }
+
+    unsigned dig = dig_v{}(*p);
+    if (dig >= 10) { return {0, p0, sconv_errc::invalid}; }
+
     unsigned_ty result = dig;
-    while (++p != end && (dig = dig_v{}(*p)) < 10) {
-        unsigned_ty result0 = result;
+    while (++p != end) {
+        dig = dig_v{}(*p);
+        if (dig >= 10) { break; }
+        const unsigned_ty result0 = result;
         result = 10U * result + dig;
-        if (result < result0) {                                // too big integer
-            while (++p != end && (dig = dig_v{}(*p)) < 10) {}  // find end of pattern
+        if (result < result0) {   // too big integer
+            while (++p != end) {  // find end of pattern
+                if (dig_v{}(*p) >= 10) { break; }
+            }
             return {0, p, sconv_errc::out_of_range};
         }
     }
 
-    if (neg) {
+    if (negative) {
         if (result > 1 + static_cast<unsigned_ty>(pos_limit)) { return {0, p, sconv_errc::out_of_range}; }
         result = ~result + 1;  // apply sign
     } else if (result > static_cast<unsigned_ty>(pos_limit)) {
@@ -150,14 +164,19 @@ parse_result<Ty, CharT> parse_unsigned_integer_common(const CharT* p, const Char
     static_assert(std::is_unsigned<Ty>::value, "Ty must be of unsigned type");
     if (p == end) { return {0, p, sconv_errc::empty}; }
 
-    unsigned dig = 0;
-    if (p == end || (dig = dig_v{}(*p)) >= 10) { return {0, p, sconv_errc::invalid}; }
+    unsigned dig = dig_v{}(*p);
+    if (dig >= 10) { return {0, p, sconv_errc::invalid}; }
+
     Ty result = dig;
-    while (++p != end && (dig = dig_v{}(*p)) < 10) {
-        Ty result0 = result;
+    while (++p != end) {
+        dig = dig_v{}(*p);
+        if (dig >= 10) { break; }
+        const Ty result0 = result;
         result = 10U * result + dig;
-        if (result < result0) {                                // too big integer
-            while (++p != end && (dig = dig_v{}(*p)) < 10) {}  // find end of pattern
+        if (result < result0) {   // too big integer
+            while (++p != end) {  // find end of pattern
+                if (dig_v{}(*p) >= 10) { break; }
+            }
             return {0, p, sconv_errc::out_of_range};
         }
     }
@@ -167,8 +186,8 @@ parse_result<Ty, CharT> parse_unsigned_integer_common(const CharT* p, const Char
     return {result, p, sconv_errc::ok};
 }
 
-UXS_CONSTEXPR_DATA unsigned max_pow10_size = 13;
-UXS_CONSTEXPR_DATA unsigned max_fp10_mantissa_size = 41;  // ceil(log2(10^(768 + 18)))
+constexpr unsigned max_pow10_size = 13;
+constexpr unsigned max_fp10_mantissa_size = 41;  // ceil(log2(10^(768 + 18)))
 struct fp10_t {
     int exp = 0;
     std::uint8_t bits_used = 1;
@@ -180,40 +199,55 @@ UXS_EXPORT std::uint64_t bignum_mul32(std::uint64_t* x, unsigned sz, std::uint32
 
 template<typename CharT>
 const CharT* accum_mantissa(const CharT* p, const CharT* end, fp10_t& fp10) noexcept {
-    UXS_CONSTEXPR_DATA std::uint64_t short_lim = 1000000000000000000ULL;
     std::uint64_t* m10 = &fp10.bits[max_fp10_mantissa_size - fp10.bits_used];
+
     if (fp10.bits_used == 1) {
-        std::uint64_t m = *m10;
-        for (unsigned dig = 0; p != end && (dig = dig_v{}(*p)) < 10 && m < short_lim; ++p) { m = 10U * m + dig; }
-        *m10 = m;
+        constexpr std::uint64_t short_lim = 1000000000000000000ULL;
+        for (; p != end && *m10 < short_lim; ++p) {
+            const unsigned dig = dig_v{}(*p);
+            if (dig >= 10) { return p; }
+            *m10 = 10U * *m10 + dig;
+        }
     }
-    for (unsigned dig = 0; p != end && (dig = dig_v{}(*p)) < 10; ++p) {
+
+    for (; p != end; ++p) {
+        const unsigned dig = dig_v{}(*p);
+        if (dig >= 10) { return p; }
         if (fp10.bits_used < max_fp10_mantissa_size) {
             const std::uint64_t higher = bignum_mul32(m10, fp10.bits_used, 10U, dig);
-            if (higher) { *--m10 = higher, ++fp10.bits_used; }
+            if (higher != 0) {
+                *--m10 = higher;
+                ++fp10.bits_used;
+            }
         } else {
-            if (dig > 0) { fp10.nonzero_tail = true; }
+            if (dig != 0) { fp10.nonzero_tail = true; }
             ++fp10.exp;
         }
     }
-    return p;
+
+    return end;
 }
 
 template<typename CharT>
 from_chars_result<CharT> from_chars_to_fp10(const CharT* p, const CharT* end, fp10_t& fp10) noexcept {
-    unsigned dig = 0;
-    const CharT* p0 = p;
     const CharT dec_point = default_numpunct<CharT>().decimal_point();
     if (p == end) { return {p, sconv_errc::invalid}; }
-    if ((dig = dig_v{}(*p)) < 10) {  // integral part
+
+    const CharT* p0 = p;
+    unsigned dig = dig_v{}(*p);
+    if (dig < 10) {  // integral part
         fp10.bits[max_fp10_mantissa_size - 1] = dig;
         p = accum_mantissa(p + 1, end, fp10);
         if (p == end) { return {p, sconv_errc::ok}; }
         if (*p != dec_point) { goto parse_exponent; }
-    } else if (*p == dec_point && p + 1 != end && (dig = dig_v{}(*(p + 1))) < 10) {
-        fp10.bits[max_fp10_mantissa_size - 1] = dig, fp10.exp = -1, ++p;  // tenth
+    } else if (*p == dec_point && p + 1 != end) {
+        dig = dig_v{}(*(p + 1));
+        if (dig >= 10) { return {p0, sconv_errc::invalid}; }
+        fp10.bits[max_fp10_mantissa_size - 1] = dig;
+        fp10.exp = -1;  // tenth
+        ++p;
     } else {
-        return {p, sconv_errc::invalid};
+        return {p0, sconv_errc::invalid};
     }
 
     p0 = p + 1;
@@ -224,8 +258,12 @@ from_chars_result<CharT> from_chars_to_fp10(const CharT* p, const CharT* end, fp
 parse_exponent:
     if (*p == 'e' || *p == 'E') {  // optional exponent
         const auto result = parse_signed_integer_common(p + 1, end, std::numeric_limits<std::int32_t>::max());
-        if (result.ec == sconv_errc::ok) { fp10.exp += result.val, p = result.ptr; }
+        if (result.ec == sconv_errc::ok) {
+            fp10.exp += result.val;
+            p = result.ptr;
+        }
     }
+
     return {p, sconv_errc::ok};
 }
 
@@ -236,22 +274,28 @@ parse_result<std::uint64_t, CharT> parse_float_common(const CharT* p, const Char
                                                       int exp_max) noexcept {
     if (p == end) { return {0, p, sconv_errc::empty}; }
 
-    const CharT* p0 = p;
     std::uint64_t sign = 0;
+
+    const CharT* p0 = p;
     if (*p == '+') {
         ++p;  // skip positive sign
     } else if (*p == '-') {
-        ++p, sign = static_cast<std::uint64_t>(1 + exp_max) << bpm;  // negative sign
+        sign = static_cast<std::uint64_t>(1 + exp_max) << bpm;  // negative sign
+        ++p;
     }
 
     fp10_t fp10;
-    const CharT* p1 = p;
     const auto result = from_chars_to_fp10(p, end, fp10);
-    if (result.ec == sconv_errc::ok) {
-        return {sign | fp10_to_fp2(fp10, bpm, exp_max), result.ptr, sconv_errc::ok};
-    } else if ((p = starts_with(p, end, default_numpunct<CharT>().infname(false))) != p1) {  // infinity
+    if (result.ec == sconv_errc::ok) { return {sign | fp10_to_fp2(fp10, bpm, exp_max), result.ptr, sconv_errc::ok}; }
+
+    const CharT* p1 = p;
+    p = starts_with(p, end, default_numpunct<CharT>().infname(false));
+    if (p != p1) {  // infinity
         return {sign | static_cast<std::uint64_t>(exp_max) << bpm, p, sconv_errc::ok};
-    } else if ((p = starts_with(p, end, default_numpunct<CharT>().nanname(false))) != p1) {  // NaN
+    }
+
+    p = starts_with(p, end, default_numpunct<CharT>().nanname(false));
+    if (p != p1) {  // NaN
         return {sign | (static_cast<std::uint64_t>(exp_max) << bpm) | ((1ULL << bpm) - 1), p, sconv_errc::ok};
     }
 
@@ -795,8 +839,8 @@ void fp_hex_fmt_t::generate(CharT* p, unsigned pos, bool uppercase, CharT dec_po
 
 // ---- float dec
 
-UXS_CONSTEXPR_DATA int max_double_digits = 767;
-UXS_CONSTEXPR_DATA int digs_per_64 = 18;  // size of 64-bit digit pack
+constexpr int max_double_digits = 767;
+constexpr int digs_per_64 = 18;  // size of 64-bit digit pack
 
 class fp_dec_fmt_t {
  public:

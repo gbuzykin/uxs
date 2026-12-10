@@ -4,7 +4,7 @@ using namespace uxs;
 
 namespace {
 
-UXS_CONSTEXPR_DATA std::uint64_t msb64 = 1ULL << 63;
+constexpr std::uint64_t msb64 = 1ULL << 63;
 UXS_FORCE_INLINE std::uint64_t lo32(std::uint64_t x) { return x & 0xffffffff; }
 UXS_FORCE_INLINE std::uint64_t hi32(std::uint64_t x) { return x >> 32; }
 template<typename TyH, typename TyL>
@@ -297,7 +297,7 @@ struct bignum_t {
     unsigned exp;
 };
 
-UXS_CONSTEXPR_DATA int bigpow10_tbl_size = 19;
+constexpr int bigpow10_tbl_size = 19;
 UXS_FORCE_INLINE bignum_t get_bigpow10(std::size_t index) noexcept {
     static UXS_CONSTEXPR_DATA std::uint64_t bigpow10[] = {
         0xde0b6b3a76400000, 0xc097ce7bc90715b3, 0x4b9f100000000000, 0xa70c3c40a64e6c51, 0x999090b65f67d924,
@@ -369,7 +369,7 @@ UXS_FORCE_INLINE std::uint64_t umul96x64_higher128(uint96_t x, std::uint64_t y, 
 #endif
 }
 
-UXS_CONSTEXPR_DATA int pow10_max = 344;
+constexpr int pow10_max = 344;
 UXS_FORCE_INLINE uint96_t get_cached_pow10(int pow) noexcept {
     assert(pow >= -pow10_max && pow <= pow10_max);
     static UXS_CONSTEXPR_DATA uint96_t powtbl[] = {
@@ -402,7 +402,7 @@ UXS_FORCE_INLINE uint96_t get_cached_pow10(int pow) noexcept {
         {0x8d07e33455637eb2, 0xdb0b487b}, {0xd226fc195c6a2f8c, 0x73832eec}, {0x9c935e00d4b9d8d2, 0x6ed1bf9a},
         {0xe950df20247c83fd, 0x47c6b82f}, {0xadd57a27d29339f6, 0x79c5db9b}, {0x81842f29f2cce375, 0xe6a11583},
         {0xc0fe908895cf3b44, 0x505f522e}, {0x8fcac257558ee4e6, 0x213a4f0b}, {0xd6444e39c3db9b09, 0x848ce346}};
-    UXS_CONSTEXPR_DATA int step_pow = 3;
+    constexpr int step_pow = 3;
     const int n = (pow10_max + pow) >> step_pow;
     const int k = pow & ((1 << step_pow) - 1);
     uint96_t result = powtbl[n];
@@ -418,7 +418,7 @@ UXS_FORCE_INLINE uint96_t get_cached_pow10(int pow) noexcept {
 // --------------------------
 
 UXS_FORCE_INLINE int exp10to2(int exp) {
-    UXS_CONSTEXPR_DATA std::int64_t ln10_ln2 = 0x35269e12f;  // 2^32 * ln(10) / ln(2)
+    constexpr std::int64_t ln10_ln2 = 0x35269e12f;  // 2^32 * ln(10) / ln(2)
     return static_cast<int>((ln10_ln2 * exp) >> 32);
 }
 
@@ -629,7 +629,7 @@ UXS_FORCE_INLINE void fix_fp2(sconv::fp_m64_t& fp2, unsigned bpm, int exp_bias) 
 }
 
 UXS_FORCE_INLINE int exp2to10(int exp) {
-    UXS_CONSTEXPR_DATA std::int64_t ln2_ln10 = 0x4d104d42;  // 2^32 * ln(2) / ln(10)
+    constexpr std::int64_t ln2_ln10 = 0x4d104d42;  // 2^32 * ln(2) / ln(10)
     return static_cast<int>((ln2_ln10 * exp) >> 32);
 }
 
@@ -640,8 +640,8 @@ UXS_FORCE_INLINE std::uint64_t rotr2(std::uint64_t n) { return (n >> 2) | (n << 
 // Removes trailing zeros and returns the number of zeros removed
 UXS_FORCE_INLINE int remove_trailing_zeros(std::uint64_t& n, int max_remove) {
     int s = max_remove;
-    UXS_CONSTEXPR_DATA std::uint64_t mod_inv_5 = 0xcccccccccccccccd;
-    UXS_CONSTEXPR_DATA std::uint64_t mod_inv_25 = 0x8f5c28f5c28f5c29;
+    constexpr std::uint64_t mod_inv_5 = 0xcccccccccccccccd;
+    constexpr std::uint64_t mod_inv_25 = 0x8f5c28f5c28f5c29;
     while (s > 1) {
         const std::uint64_t q = rotr2(n * mod_inv_25);
         if (q > std::numeric_limits<std::uint64_t>::max() / 100U) { break; }
