@@ -2,6 +2,8 @@
 
 #include "iostate.h"
 
+#include "uxs/raw_ptr.h"
+
 #include <cstdlib>
 
 namespace uxs {
@@ -83,8 +85,8 @@ class ziparch {
         return *this;
     }
 
-    bool valid() const noexcept { return zip_ != nullptr; }
-    explicit operator bool() const noexcept { return zip_ != nullptr; }
+    bool valid() const noexcept { return !!zip_; }
+    explicit operator bool() const noexcept { return !!zip_; }
 
     template<typename NameCharT>
     UXS_EXPORT bool open(const NameCharT* name, iomode mode);
@@ -110,8 +112,8 @@ class ziparch {
 
  private:
     friend class zipfile;
-    void* zip_ = nullptr;
-    void* zip_source_ = nullptr;
+    raw_ptr<void> zip_{nullptr};
+    raw_ptr<void> zip_source_{nullptr};
 };
 
 }  // namespace uxs
