@@ -71,7 +71,7 @@ variant& variant::operator=(variant&& v) noexcept {
 }
 
 bool variant::convert(variant_id_t type) {
-    auto* tgt_vtable = get_vtable(type);
+    const auto tgt_vtable = get_vtable(type);
     if (vtable_ == tgt_vtable) { return true; }
     if (!tgt_vtable) {
         if (vtable_) { vtable_->destroy(&data_); }
@@ -107,7 +107,7 @@ bool variant::is_equal_to(const variant& v) const {
     if (!vtable_ || !v.vtable_) { return false; }
     assert(vtable_ && v.vtable_);
     detail::variant_storage_t tmp;
-    // Two variant are compared as values of type with greater identifier
+    // Two variants are compared as values of type with greater identifier
     if (vtable_->type > v.vtable_->type) {
         if (vtable_->convert_from) {
             void* tgt = vtable_->construct_default(&tmp);
@@ -125,10 +125,11 @@ bool variant::is_equal_to(const variant& v) const {
 }
 
 namespace uxs {
+
 bibuf& operator>>(bibuf& is, variant& v) {
     variant_id_t type = variant_id::invalid;
     if (!(is >> type)) { return is; }
-    auto* tgt_vtable = variant::get_vtable(type);
+    const auto tgt_vtable = variant::get_vtable(type);
     if (v.vtable_ != tgt_vtable) {
         v.reset();
         if (tgt_vtable) { tgt_vtable->construct_default(&v.data_); }
@@ -144,6 +145,7 @@ biobuf& operator<<(biobuf& os, const variant& v) {
     v.vtable_->serialize(os, &v.data_);
     return os;
 }
+
 }  // namespace uxs
 
 // --------------------------

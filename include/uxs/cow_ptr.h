@@ -12,10 +12,10 @@ template<typename Ty>
 class cow_ptr {
  private:
     struct object_body_t {
-        template<typename... Args>
-        object_body_t(Args&&... args) : obj(std::forward<Args>(args)...) {}
         std::atomic<std::size_t> ref_count{1};
         Ty obj;
+        template<typename... Args>
+        explicit object_body_t(Args&&... args) : obj(std::forward<Args>(args)...) {}
     };
 
  public:
@@ -23,12 +23,17 @@ class cow_ptr {
     explicit cow_ptr(Args&&... args) : ptr_(::new object_body_t(std::forward<Args>(args)...)) {}
 
     ~cow_ptr() { reset(nullptr); }
+
     cow_ptr(const cow_ptr& other) noexcept : ptr_(other.ref()) {}
+
+    cow_ptr(cow_ptr&& other) noexcept : ptr_(other.ptr_) { other.ptr_ = nullptr; }
+
     cow_ptr& operator=(const cow_ptr& other) noexcept {
-        if (&other != this) { reset(other.ref()); }
+        if (&other == this) { return *this; }
+        reset(other.ref());
         return *this;
     }
-    cow_ptr(cow_ptr&& other) noexcept : ptr_(other.ptr_) { other.ptr_ = nullptr; }
+
     cow_ptr& operator=(cow_ptr&& other) noexcept {
         if (&other == this) { return *this; }
         reset(other.ptr_);
@@ -38,36 +43,41 @@ class cow_ptr {
 
     explicit operator bool() const noexcept { return ptr_ != nullptr; }
 
-    void ensure_unique() {
-        assert(ptr_);
-        if (ptr_->ref_count > 1) { reset(::new object_body_t(ptr_->obj)); }
+    void detach() {
+        if (ptr_ != nullptr && ptr_->ref_count > 1) { do_detach(); }
     }
 
     const Ty& operator*() const noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         return ptr_->obj;
     }
 
     Ty& operator*() {
-        ensure_unique();
+        assert(ptr_ != nullptr);
+        if (ptr_->ref_count > 1) { do_detach(); }
         return ptr_->obj;
     }
 
     const Ty* operator->() const noexcept { return std::addressof(**this); }
     Ty* operator->() { return std::addressof(**this); }
 
+    friend bool operator==(const cow_ptr& lhs, const cow_ptr& rhs) noexcept { return lhs.ptr_ == rhs.ptr_; }
+    friend bool operator!=(const cow_ptr& lhs, const cow_ptr& rhs) noexcept { return !(lhs == rhs); }
+
  private:
     object_body_t* ptr_;
 
     object_body_t* ref() const noexcept {
-        if (ptr_) { ++ptr_->ref_count; }
+        if (ptr_ != nullptr) { ++ptr_->ref_count; }
         return ptr_;
     }
 
     void reset(object_body_t* ptr) noexcept {
-        if (ptr_ && --ptr_->ref_count == 0) { delete ptr_; }
+        if (ptr_ != nullptr && --ptr_->ref_count == 0) { delete ptr_; }
         ptr_ = ptr;
     }
+
+    void do_detach() { reset(::new object_body_t(ptr_->obj)); }
 };
 
 template<typename Ty, typename... Args>
