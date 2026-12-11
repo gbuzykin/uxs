@@ -171,8 +171,8 @@ class dynarray_base : protected std::allocator_traits<Alloc>::template rebind_al
 
  protected:
     struct inplace_buffer_t {
-        pointer data = nullptr;
-        size_type size = 0;
+        pointer data;
+        size_type size;
     };
 
     explicit dynarray_base(inplace_buffer_t inplace_buf)

@@ -9,5 +9,6 @@ namespace uxs {
 [[noreturn]] UXS_EXPORT void report_key_not_found_error();
 [[noreturn]] UXS_EXPORT void report_inconsistent_allocator_error();
 [[noreturn]] UXS_EXPORT void report_inconsistent_iterator_type_error();
+[[noreturn]] UXS_EXPORT void report_bad_alloc_error();
 
 }  // namespace uxs
