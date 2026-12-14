@@ -810,7 +810,7 @@ class basic_format_string {
  public:
     using char_type = CharT;
     template<typename StrLikeTy, typename = std::enable_if_t<is_normal_string_like<StrLikeTy, char_type>::value>>
-    UXS_CONSTEVAL basic_format_string(const StrLikeTy& fmt) noexcept : fmt_(fmt) {
+    UXS_CONSTEVAL basic_format_string(const StrLikeTy& fmt) : fmt_(fmt) {
 #if UXS_HAS_CONSTEVAL != 0
         using parse_context = compile_parse_context<char_type>;
         constexpr std::array<fmt::index_t, sizeof...(Args)> arg_types{fmt::arg_type_index<Args, char_type>::value...};

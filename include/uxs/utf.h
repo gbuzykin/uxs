@@ -27,21 +27,24 @@ constexpr std::uint32_t combine_utf_surrogate_code(std::uint32_t lower, std::uin
 }
 
 template<typename Ty, typename = std::enable_if_t<std::is_integral<Ty>::value>>
-bool is_utf_wellformed(Ty code) {
+UXS_CONSTEXPR bool is_utf_wellformed(Ty code) {
     return static_cast<typename std::make_unsigned<Ty>::type>(code) < 0x110000 &&
-           !is_utf_surrogate(static_cast<std::uint32_t>(code));
+           !is_utf_surrogate(static_cast<typename std::make_unsigned<Ty>::type>(code));
 }
 
-constexpr unsigned count_utf8(std::uint32_t code) {
-    return code < 0x80 ? 1 : (code < 0x800 ? 2 : (code < 0x10000 || code >= 0x110000 ? 3 : 4));
+UXS_CONSTEXPR unsigned count_utf8(std::uint32_t code) {
+    if (code < 0x80) { return 1; }
+    if (code < 0x800) { return 2; }
+    return code < 0x10000 || code >= 0x110000 ? 3 : 4;
 }
 
-constexpr unsigned count_utf16(std::uint32_t code) { return code < 0x10000 || code >= 0x110000 ? 1 : 2; }
+UXS_CONSTEXPR unsigned count_utf16(std::uint32_t code) { return code < 0x10000 || code >= 0x110000 ? 1 : 2; }
 
 template<typename InputIt>
 UXS_CONSTEXPR from_utf_result<InputIt> from_utf8(InputIt first, InputIt last, std::uint32_t& code) {
     if (first == last) { return {first, utf_errc::empty}; }
-    std::uint8_t ch0 = static_cast<std::uint8_t>(*first);
+    using unsigned_ty = typename std::make_unsigned<std::remove_cvref_t<decltype(*first)>>::type;
+    unsigned_ty ch0 = static_cast<unsigned_ty>(*first);  // NOLINT(bugprone-signed-char-misuse)
     ++first;
     code = ch0;
     if (ch0 < 0x80) { return {first, utf_errc::wellformed}; }
@@ -60,8 +63,9 @@ UXS_CONSTEXPR from_utf_result<InputIt> from_utf8(InputIt first, InputIt last, st
     std::uint32_t result = ch0;
     const auto first0 = first;
     do {
-        if (first == last || (*first & 0xc0) != 0x80) { return {first0, utf_errc::invalid}; }
-        result = (result << 6) | static_cast<std::uint32_t>(*first & 0x3f);
+        const unsigned_ty ch = static_cast<unsigned_ty>(*first);  // NOLINT(bugprone-signed-char-misuse)
+        if (first == last || (ch & 0xc0) != 0x80) { return {first0, utf_errc::invalid}; }
+        result = (result << 6) | (ch & 0x3f);
         ++first;
         --count;
     } while (count > 0);
@@ -112,14 +116,16 @@ UXS_CONSTEXPR to_utf_result<OutputIt> to_utf8(std::uint32_t code, OutputIt out) 
 template<typename InputIt>
 UXS_CONSTEXPR from_utf_result<InputIt> from_utf16(InputIt first, InputIt last, std::uint32_t& code) {
     if (first == last) { return {first, utf_errc::empty}; }
-    const std::uint16_t lower = static_cast<std::uint16_t>(*first);
+    using unsigned_ty = typename std::make_unsigned<std::remove_cvref_t<decltype(*first)>>::type;
+    const unsigned_ty lower = static_cast<unsigned_ty>(*first);  // NOLINT(bugprone-signed-char-misuse)
     ++first;
     code = lower;
     if (!is_utf_surrogate(lower)) { return {first, utf_errc::wellformed}; }
-    if (first == last || !is_utf_lower_surrogate(lower) || !is_utf_upper_surrogate(*first)) {
+    const unsigned_ty upper = static_cast<unsigned_ty>(*first);  // NOLINT(bugprone-signed-char-misuse)
+    if (first == last || !is_utf_lower_surrogate(lower) || !is_utf_upper_surrogate(upper)) {
         return {first, utf_errc::invalid};
     }
-    code = combine_utf_surrogate_code(lower, *first);
+    code = combine_utf_surrogate_code(lower, upper);
     ++first;
     return {first, utf_errc::wellformed};
 }
@@ -150,7 +156,8 @@ UXS_CONSTEXPR to_utf_result<OutputIt> to_utf16(std::uint32_t code, OutputIt out)
 template<typename InputIt>
 UXS_CONSTEXPR from_utf_result<InputIt> from_utf32(InputIt first, InputIt last, std::uint32_t& code) {
     if (first == last) { return {first, utf_errc::empty}; }
-    code = static_cast<std::uint32_t>(*first);
+    using unsigned_ty = typename std::make_unsigned<std::remove_cvref_t<decltype(*first)>>::type;
+    code = static_cast<unsigned_ty>(*first);  // NOLINT(bugprone-signed-char-misuse)
     ++first;
     return {first, is_utf_wellformed(code) ? utf_errc::wellformed : utf_errc::invalid};
 }
@@ -176,7 +183,7 @@ struct utf_codec<char> {
     UXS_CONSTEXPR to_utf_result<OutputIt> encode(std::uint32_t code, OutputIt out) const {
         return to_utf8(code, std::move(out));
     }
-    constexpr unsigned count(std::uint32_t code) const { return count_utf8(code); }
+    UXS_CONSTEXPR unsigned count(std::uint32_t code) const { return count_utf8(code); }
 };
 
 template<>
@@ -190,7 +197,7 @@ struct utf_codec<char16_t> {
     UXS_CONSTEXPR to_utf_result<OutputIt> encode(std::uint32_t code, OutputIt out) const {
         return to_utf16(code, std::move(out));
     }
-    constexpr unsigned count(std::uint32_t code) const { return count_utf16(code); }
+    UXS_CONSTEXPR unsigned count(std::uint32_t code) const { return count_utf16(code); }
 };
 
 template<>
@@ -204,7 +211,7 @@ struct utf_codec<char32_t> {
     UXS_CONSTEXPR to_utf_result<OutputIt> encode(std::uint32_t code, OutputIt out) const {
         return to_utf32(code, std::move(out));
     }
-    constexpr unsigned count(std::uint32_t /*code*/) const { return 1; }
+    UXS_CONSTEXPR unsigned count(std::uint32_t /*code*/) const { return 1; }
 };
 
 #if UXS_USE_WCHAR_T != 0

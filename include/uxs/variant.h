@@ -14,7 +14,7 @@
         static variant_type_impl<ty> impl; \
         static bool convert_from(variant_id_t, void*, const void*); \
         static bool convert_to(variant_id_t, void*, const void*); \
-        variant_type_impl(); \
+        variant_type_impl() noexcept; \
     }
 
 #define UXS_IMPLEMENT_VARIANT_TYPE(ty, convert_from, convert_to) \
@@ -22,7 +22,7 @@
         type_id,     construct_default, construct_copy,      construct_move, destroy, \
         assign_copy, assign_move,       get_value_const_ptr, get_value_ptr,  is_equal, \
         serialize,   deserialize,       convert_from,        convert_to}; \
-    uxs::variant_type_impl<ty>::variant_type_impl() { \
+    uxs::variant_type_impl<ty>::variant_type_impl() noexcept { \
         static_assert(type_id <= uxs::variant_id::max_type_id, "bad variant identifier"); \
         assert(vtable.type == type_id); \
         assert(uxs::variant::vtables_[static_cast<unsigned>(type_id)] == nullptr); \

@@ -475,7 +475,7 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
 
     // Obtain binary exponent
     const int exp_bias = exp_max >> 1;
-    const int log = sconv::ulog2(m10[0]);
+    const int log = static_cast<int>(sconv::ulog2(m10[0]));
     int exp2 = exp_bias + log + (static_cast<int>(sz_num - 1) << 6 /* *64 */);
 
     // Align numerator so 2 left bits are zero (reserved)
@@ -517,7 +517,7 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
         // After `bignum_divmod` the result can have 1 or 2 left zero bits
         m = bignum_divmod(m10[0], m10 + 1, denominator.x, sz_num, denominator.sz);
         sz_num = std::max(sz_num, denominator.sz);
-        exp2 -= denominator.exp;
+        exp2 -= static_cast<int>(denominator.exp);
     } else {
         if (index > 0) {
             --index;
@@ -526,7 +526,7 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
             sz_num = bignum_trim_unused(m10 + 1, sz_num);
             bignum_mul_vec(m10, multiplier.x, sz_num + 1, multiplier.sz);
             sz_num += multiplier.sz;
-            exp2 += 1 + multiplier.exp;
+            exp2 += 1 + static_cast<int>(multiplier.exp);
         }
         // After multiplication the result can have 2 or 3 left zero bits,
         // so shift it left by 1 bit
@@ -583,7 +583,7 @@ std::uint64_t sconv::fp10_to_fp2(fp10_t& fp10, unsigned bpm, int exp_max) noexce
 
     // Obtain binary exponent
     const int exp_bias = exp_max >> 1;
-    const int log = ulog2(m);
+    const int log = static_cast<int>(ulog2(m));
     int exp2 = 1 + exp_bias + log + exp10to2(fp10.exp);
     if (log < 63) { m <<= 63 - log; }
 
@@ -677,7 +677,7 @@ UXS_FORCE_INLINE void fix_fp2(sconv::fp_m64_t& fp2, unsigned bpm, int exp_bias) 
         const unsigned bpm0 = bpm;
         bpm = sconv::ulog2(fp2.m);
         fp2.m <<= 63 - bpm;
-        fp2.exp -= bpm0 - bpm - 1;
+        fp2.exp -= static_cast<int>(bpm0 - bpm - 1);
     }
     fp2.exp -= exp_bias;
 }
@@ -754,8 +754,8 @@ void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bia
     }
 
     fix_fp2(fp2, bpm, exp_bias);
-    exp_ = exp2to10(fp2.exp);             // obtain decimal power
-    prec_ = get_exp2_dig_count(bpm + 1);  // maximal needed precision for each mantissa length
+    exp_ = exp2to10(fp2.exp);                               // obtain decimal power
+    prec_ = static_cast<int>(get_exp2_dig_count(bpm + 1));  // maximal needed precision for each mantissa length
 
     // Calculate decimal mantissa representation :
     // Note: powers of 10 are normalized and belong [0.5, 1) range
@@ -910,12 +910,12 @@ void sconv::fp_dec_fmt_t::format_short_decimal_slow(const fp_m64_t& fp2, int n_d
 
     if (index > 0) {
         const bignum_t denominator = get_bigpow10(index - 1);
-        significand_ = bignum_divmod(mul_and_shift(fp2.m, mul10, fp2.exp - denominator.exp), num, denominator.x, sz_num,
-                                     denominator.sz);
+        significand_ = bignum_divmod(mul_and_shift(fp2.m, mul10, fp2.exp - static_cast<int>(denominator.exp)), num,
+                                     denominator.x, sz_num, denominator.sz);
         if (significand_ != 0 && sz_num < denominator.sz) { sz_num = denominator.sz; }
     } else if (index < 0) {
         const bignum_t multiplier = get_bigpow10(-1 - index);
-        const int shift = 2 + fp2.exp + multiplier.exp;
+        const int shift = 2 + fp2.exp + static_cast<int>(multiplier.exp);
         sz_num += multiplier.sz;
         num[0] = bignum_mul(num + 1, multiplier.x, sz_num - 1, fp2.m);
         significand_ = bignum_mul(num, sz_num, mul10);
@@ -984,7 +984,7 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
         }
         gen_digits(p, digs, len);
         p += len;
-        n_digs -= len;
+        n_digs -= static_cast<int>(len);
     };
 
     if (index > 0) {
@@ -1021,7 +1021,7 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
 
             std::fill_n(p, gen_digits(p, digs, digs_len), '0');
             p += digs_len;
-            n_digs -= digs_len;
+            n_digs -= static_cast<int>(digs_len);
             --index;
         }
     } else {
@@ -1048,7 +1048,7 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
 
             std::fill_n(p, gen_digits(p, digs, digs_len), '0');
             p += digs_len;
-            n_digs -= digs_len;
+            n_digs -= static_cast<int>(digs_len);
         }
     }
 

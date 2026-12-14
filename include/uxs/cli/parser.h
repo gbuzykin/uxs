@@ -252,14 +252,6 @@ class basic_value_wrapper {
     explicit basic_value_wrapper(std::unique_ptr<basic_value<CharT>> ptr) noexcept : ptr_(std::move(ptr)) {}
     basic_value_wrapper(std::basic_string<CharT> label, value_handler_fn<CharT> fn)
         : ptr_(est::make_unique<basic_value<CharT>>(std::move(label), std::move(fn))) {}
-#if __cplusplus < 201703L
-    ~basic_value_wrapper() = default;
-    basic_value_wrapper(basic_value_wrapper&& other) noexcept : ptr_(std::move(other.ptr_)) {}
-    basic_value_wrapper& operator=(basic_value_wrapper&& other) noexcept {
-        ptr_ = std::move(other.ptr_);
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
 
     basic_value_wrapper clone() const {
         return basic_value_wrapper(est::static_pointer_cast<basic_value<CharT>>(ptr_->clone()));
@@ -297,14 +289,6 @@ template<typename CharT>
 class basic_option_node_wrapper {
  public:
     explicit basic_option_node_wrapper(std::unique_ptr<basic_option_node<CharT>> ptr) noexcept : ptr_(std::move(ptr)) {}
-#if __cplusplus < 201703L
-    ~basic_option_node_wrapper() = default;
-    basic_option_node_wrapper(basic_option_node_wrapper&& other) noexcept : ptr_(std::move(other.ptr_)) {}
-    basic_option_node_wrapper& operator=(basic_option_node_wrapper&& other) noexcept {
-        ptr_ = std::move(other.ptr_);
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
 
     basic_option_node_wrapper clone() const {
         return basic_option_node_wrapper(est::static_pointer_cast<basic_option_node<CharT>>(ptr_->clone()));
@@ -376,14 +360,6 @@ class basic_option_wrapper : public basic_option_node_wrapper<CharT> {
  public:
     explicit basic_option_wrapper(std::initializer_list<std::basic_string_view<CharT>> keys)
         : basic_option_node_wrapper<CharT>(est::make_unique<basic_option<CharT>>(keys)) {}
-#if __cplusplus < 201703L
-    ~basic_option_wrapper() = default;
-    basic_option_wrapper(basic_option_wrapper&& other) noexcept : basic_option_node_wrapper<CharT>(std::move(other)) {}
-    basic_option_wrapper& operator=(basic_option_wrapper&& other) noexcept {
-        basic_option_node_wrapper<CharT>::operator=(std::move(other));
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
 
     basic_option_wrapper optional(bool v = true) {
         (*this)->set_optional(v);
@@ -432,14 +408,6 @@ class basic_command_wrapper {
     explicit basic_command_wrapper(std::unique_ptr<basic_command<CharT>> ptr) noexcept : ptr_(std::move(ptr)) {}
     explicit basic_command_wrapper(std::basic_string<CharT> name)
         : ptr_(est::make_unique<basic_command<CharT>>(std::move(name))) {}
-#if __cplusplus < 201703L
-    ~basic_command_wrapper() = default;
-    basic_command_wrapper(basic_command_wrapper&& other) noexcept : ptr_(std::move(other.ptr_)) {}
-    basic_command_wrapper& operator=(basic_command_wrapper&& other) noexcept {
-        ptr_ = std::move(other.ptr_);
-        return *this;
-    }
-#endif  // __cplusplus < 201703L
 
     basic_command_wrapper clone() const {
         return basic_command_wrapper(est::static_pointer_cast<basic_command<CharT>>(ptr_->clone()));
