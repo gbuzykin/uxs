@@ -81,7 +81,7 @@ class locale_ref {
     locale_ref() noexcept = default;
     explicit locale_ref(const std::locale& loc) noexcept : ref_(&loc) {}
     explicit operator bool() const noexcept { return ref_ != nullptr; }
-    std::locale operator*() const noexcept { return ref_ ? *ref_ : std::locale(); }
+    std::locale operator*() const noexcept { return ref_ != nullptr ? *ref_ : std::locale(); }
 
  private:
     const std::locale* ref_ = nullptr;

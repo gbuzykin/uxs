@@ -42,10 +42,10 @@ struct basic_devbuf<CharT, Alloc>::flexbuf_t {
                sizeof(typename alloc_traits::value_type);
     }
 
-    static flexbuf_t* alloc(alloc_type& al, std::size_t sz) {
+    static raw_ptr<flexbuf_t> alloc(alloc_type& al, std::size_t sz) {
         const std::size_t alloc_sz = get_alloc_sz(sz);
-        flexbuf_t* buf = reinterpret_cast<flexbuf_t*>(alloc_traits::allocate(al, alloc_sz));
-        std::memset(buf, 0, sizeof(flexbuf_t));
+        raw_ptr<flexbuf_t> buf(reinterpret_cast<flexbuf_t*>(alloc_traits::allocate(al, alloc_sz)));
+        std::memset(buf.get(), 0, sizeof(flexbuf_t));
         buf->alloc_sz = alloc_sz;
         buf->sz = (alloc_sz * sizeof(typename alloc_traits::value_type) - offsetof(flexbuf_t, data_buf)) /
                   sizeof(char_type);
@@ -53,8 +53,8 @@ struct basic_devbuf<CharT, Alloc>::flexbuf_t {
         return buf;
     }
 
-    static void dealloc(alloc_type& al, flexbuf_t* buf) {
-        alloc_traits::deallocate(al, reinterpret_cast<typename alloc_traits::value_type*>(buf), buf->alloc_sz);
+    static void dealloc(alloc_type& al, raw_ptr<flexbuf_t> buf) {
+        alloc_traits::deallocate(al, reinterpret_cast<typename alloc_traits::value_type*>(buf.get()), buf->alloc_sz);
     }
 };
 
@@ -189,12 +189,12 @@ auto basic_devbuf<CharT, Alloc>::find_end_of_ctrl_esc(const char_type* first, co
 
 namespace detail {
 template<typename CharT>
-int write_all(iodevice* dev, const void* data, std::size_t sz) {
+int write_all(iodevice& dev, const void* data, std::size_t sz) {
     if (sz == 0) { return 0; }
     sz *= sizeof(CharT);
     do {
         std::size_t chunk_sz = 0;
-        const int result = dev->write(data, sz, chunk_sz);
+        const int result = dev.write(data, sz, chunk_sz);
         if (result < 0) { return result; }
         if (chunk_sz == 0) { return -1; }
         data = static_cast<const std::uint8_t*>(data) + chunk_sz;
@@ -203,13 +203,13 @@ int write_all(iodevice* dev, const void* data, std::size_t sz) {
     return 0;
 }
 template<typename CharT>
-int read_at_least_one(iodevice* dev, void* data, std::size_t sz, std::size_t& n_read) {
+int read_at_least_one(iodevice& dev, void* data, std::size_t sz, std::size_t& n_read) {
     if (sz == 0) { return 0; }
     sz *= sizeof(CharT);
     n_read = 0;
     do {
         std::size_t chunk_sz = 0;
-        const int result = dev->read(data, sz, chunk_sz);
+        const int result = dev.read(data, sz, chunk_sz);
         if (result < 0) { return result; }
         if (chunk_sz == 0) { break; }
         data = static_cast<std::uint8_t*>(data) + chunk_sz;
@@ -225,7 +225,7 @@ template<typename CharT, typename Alloc>
 int basic_devbuf<CharT, Alloc>::write_buf(const void* data, std::size_t sz) {
     assert(buf_);
     return !!(this->mode() & iomode::z_compression) ? write_compressed(data, sz * sizeof(char_type)) :
-                                                      detail::write_all<char_type>(dev_, data, sz);
+                                                      detail::write_all<char_type>(*dev_, data, sz);
 }
 
 template<typename CharT, typename Alloc>
@@ -236,7 +236,7 @@ int basic_devbuf<CharT, Alloc>::read_buf(void* data, std::size_t sz, std::size_t
         n_read /= sizeof(char_type);
         return result;
     }
-    return detail::read_at_least_one<char_type>(dev_, data, sz, n_read);
+    return detail::read_at_least_one<char_type>(*dev_, data, sz, n_read);
 }
 
 #if UXS_USE_ZLIB != 0
@@ -244,7 +244,7 @@ int basic_devbuf<CharT, Alloc>::read_buf(void* data, std::size_t sz, std::size_t
 template<typename CharT, typename Alloc>
 int basic_devbuf<CharT, Alloc>::flush_compressed_buf() {
     if (!(dev_->caps() & iodevcaps::mappable)) {
-        const int result = detail::write_all<Bytef>(dev_, buf_->z_buf,
+        const int result = detail::write_all<Bytef>(*dev_, buf_->z_buf,
                                                     static_cast<std::size_t>(buf_->zstr.next_out - buf_->z_buf));
         if (result < 0) { return result; }
         buf_->zstr.next_out = buf_->z_buf;
@@ -284,7 +284,7 @@ void basic_devbuf<CharT, Alloc>::finish_compressed() {
     } while (z_ret == Z_OK);
     if (z_ret != Z_STREAM_END) { return; }
     if (!(dev_->caps() & iodevcaps::mappable)) {
-        detail::write_all<Bytef>(dev_, buf_->z_buf, static_cast<std::size_t>(buf_->zstr.next_out - buf_->z_buf));
+        detail::write_all<Bytef>(*dev_, buf_->z_buf, static_cast<std::size_t>(buf_->zstr.next_out - buf_->z_buf));
     } else {
         dev_->advance(static_cast<std::size_t>(buf_->zstr.next_out - buf_->z_buf));
     }
@@ -298,7 +298,7 @@ int basic_devbuf<CharT, Alloc>::read_compressed(void* data, std::size_t sz, std:
         if (!(buf_->flags & detail::devbuf_impl_flags::finish_compressing) && buf_->zstr.avail_in == 0) {
             if (!(dev_->caps() & iodevcaps::mappable)) {
                 std::size_t n_raw_read = 0;
-                detail::read_at_least_one<Bytef>(dev_, buf_->z_buf, buf_->z_buf_sz, n_raw_read);
+                detail::read_at_least_one<Bytef>(*dev_, buf_->z_buf, buf_->z_buf_sz, n_raw_read);
                 buf_->zstr.next_in = buf_->z_buf;
                 buf_->zstr.avail_in = static_cast<uLong>(n_raw_read);
             } else {
