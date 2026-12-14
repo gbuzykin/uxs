@@ -25,7 +25,7 @@
     uxs::variant_type_impl<ty>::variant_type_impl() { \
         static_assert(type_id <= uxs::variant_id::max_type_id, "bad variant identifier"); \
         assert(vtable.type == type_id); \
-        assert(!uxs::variant::vtables_[static_cast<unsigned>(type_id)]); \
+        assert(uxs::variant::vtables_[static_cast<unsigned>(type_id)] == nullptr); \
         uxs::variant::vtables_[static_cast<unsigned>(type_id)] = &vtable; \
     } \
     uxs::variant_type_impl<ty> uxs::variant_type_impl<ty>::impl
@@ -422,10 +422,10 @@ bool variant::is_equal_to_impl(const U& val) const {
     if (vtable_ == val_vtable) { return *static_cast<const Ty*>(vtable_->get_value_const_ptr(&data_)) == val; }
     Ty tmp;
     if (vtable_->type > val_vtable->type) {
-        return vtable_->convert_to &&
+        return vtable_->convert_to != nullptr &&
                vtable_->convert_to(val_vtable->type, &tmp, vtable_->get_value_const_ptr(&data_)) && tmp == val;
     }
-    return val_vtable->convert_from &&
+    return val_vtable->convert_from != nullptr &&
            val_vtable->convert_from(vtable_->type, &tmp, vtable_->get_value_const_ptr(&data_)) && tmp == val;
 }
 
@@ -510,11 +510,11 @@ est::optional<Ty> variant::get_impl() const {
     if (vtable_ == val_vtable) { return *static_cast<const Ty*>(vtable_->get_value_const_ptr(&data_)); }
     est::optional<Ty> result(est::in_place);
     if (vtable_->type > val_vtable->type) {
-        if (vtable_->convert_to &&
+        if (vtable_->convert_to != nullptr &&
             vtable_->convert_to(val_vtable->type, &*result, vtable_->get_value_const_ptr(&data_))) {
             return result;
         }
-    } else if (val_vtable->convert_from &&
+    } else if (val_vtable->convert_from != nullptr &&
                val_vtable->convert_from(vtable_->type, &*result, vtable_->get_value_const_ptr(&data_))) {
         return result;
     }

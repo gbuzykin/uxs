@@ -44,7 +44,7 @@ int basic_byteseqdev<Alloc>::read(void* data, std::size_t sz, std::size_t& n_rea
     while (sz != 0) {
         std::size_t mapped_sz = 0;
         void* p = basic_byteseqdev::map(mapped_sz, false);
-        if (!p || mapped_sz == 0) { break; }
+        if (p == nullptr || mapped_sz == 0) { break; }
         if (sz < mapped_sz) { mapped_sz = sz; }
         std::memcpy(data, p, mapped_sz);
         basic_byteseqdev::advance(mapped_sz);
@@ -61,7 +61,7 @@ int basic_byteseqdev<Alloc>::write(const void* data, std::size_t sz, std::size_t
     while (sz != 0) {
         std::size_t mapped_sz = 0;
         void* p = basic_byteseqdev::map(mapped_sz, true);
-        if (!p || mapped_sz == 0) { return -1; }
+        if (p == nullptr || mapped_sz == 0) { return -1; }
         if (sz < mapped_sz) { mapped_sz = sz; }
         std::memcpy(p, data, mapped_sz);
         basic_byteseqdev::advance(mapped_sz);

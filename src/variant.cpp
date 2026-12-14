@@ -26,10 +26,10 @@ variant::variant(variant_id_t type, const variant& other) : vtable_(get_vtable(t
         assert(vtable_ && other.vtable_);
         try {
             if (vtable_->type > other.vtable_->type) {
-                if (vtable_->convert_from) {
+                if (vtable_->convert_from != nullptr) {
                     vtable_->convert_from(other.vtable_->type, tgt, other.vtable_->get_value_const_ptr(&other.data_));
                 }
-            } else if (other.vtable_->convert_to) {
+            } else if (other.vtable_->convert_to != nullptr) {
                 other.vtable_->convert_to(vtable_->type, tgt, other.vtable_->get_value_const_ptr(&other.data_));
             }
         } catch (...) {
@@ -89,12 +89,12 @@ bool variant::convert(variant_id_t type) {
             void* tgt = tgt_vtable->construct_default(&tmp);
             const auto destroy_guard = make_raii_caller(tgt_vtable->destroy, &tmp);
             if (vtable_->type > tgt_vtable->type) {
-                if (!vtable_->convert_to ||
+                if (vtable_->convert_to == nullptr ||
                     !vtable_->convert_to(tgt_vtable->type, tgt, vtable_->get_value_const_ptr(&data_))) {
                     return false;
                 }
             } else {
-                if (!tgt_vtable->convert_from ||
+                if (tgt_vtable->convert_from == nullptr ||
                     !tgt_vtable->convert_from(vtable_->type, tgt, vtable_->get_value_const_ptr(&data_))) {
                     return false;
                 }
@@ -114,13 +114,13 @@ bool variant::is_equal_to(const variant& other) const {
     detail::variant_storage_t tmp;
     // Two variants are compared as values of type with greater identifier
     if (vtable_->type > other.vtable_->type) {
-        if (vtable_->convert_from) {
+        if (vtable_->convert_from != nullptr) {
             void* tgt = vtable_->construct_default(&tmp);
             const auto destroy_guard = make_raii_caller(vtable_->destroy, &tmp);
             return vtable_->convert_from(other.vtable_->type, tgt, other.vtable_->get_value_const_ptr(&other.data_)) &&
                    vtable_->is_equal(&tmp, &data_);
         }
-    } else if (other.vtable_->convert_from) {
+    } else if (other.vtable_->convert_from != nullptr) {
         void* tgt = other.vtable_->construct_default(&tmp);
         const auto destroy_guard = make_raii_caller(other.vtable_->destroy, &tmp);
         return other.vtable_->convert_from(vtable_->type, tgt, vtable_->get_value_const_ptr(&data_)) &&

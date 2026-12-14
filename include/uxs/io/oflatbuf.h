@@ -28,7 +28,7 @@ class basic_oflatbuf : protected std::allocator_traits<Alloc>::template rebind_a
     const char_type* data() const noexcept { return this->first(); }
     size_type size() const noexcept { return std::max(size_, this->pos()); }
     est::span<const char_type> view() const noexcept { return est::as_span(this->first(), size()); }
-    allocator_type get_allocator() const noexcept { return allocator_type(*this); }
+    allocator_type get_allocator() const noexcept { return allocator_type(static_cast<const alloc_type&>(*this)); }
     size_type max_size() const noexcept { return alloc_traits::max_size(*this); }
     UXS_EXPORT void reserve(size_type count);
 

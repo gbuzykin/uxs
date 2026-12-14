@@ -89,12 +89,12 @@ class parser_iterator : public est::input_iterator_facade<parser_iterator<CharT>
     }
 
     void increment() {
-        assert(parser_);
+        assert(parser_ != nullptr);
         if (parser_->next() == token_t::eof) { parser_ = nullptr; }
     }
 
     reference dereference() const noexcept {
-        assert(parser_);
+        assert(parser_ != nullptr);
         return *parser_;
     }
 

@@ -986,7 +986,7 @@ class object_t {
     append_return_type<value_type, list_links_t*> append_unique(alloc_type& al, key_type key, value_type&& v) {
         if (p_->ref_count > 1 || size() == p_->bucket_count) { reserve(al, 1, reserve_mode::extra); }
         const auto result = find_hash_position(key);
-        if (*result.p_bucket_next) { return {*result.p_bucket_next, false, std::move(v)}; }
+        if (*result.p_bucket_next != nullptr) { return {*result.p_bucket_next, false, std::move(v)}; }
         node_t& node = *node_t::construct(al, key, std::move(v));
         append_node(node, result);
         return {&node.links_, true, {}};
@@ -996,7 +996,7 @@ class object_t {
         node_t::is_same_alloc(al, h.get_alloc());
         if (p_->ref_count > 1 || size() == p_->bucket_count) { reserve(al, 1, reserve_mode::extra); }
         const auto result = find_hash_position(h.node_->key());
-        if (*result.p_bucket_next) { return {*result.p_bucket_next, false, std::move(h)}; }
+        if (*result.p_bucket_next != nullptr) { return {*result.p_bucket_next, false, std::move(h)}; }
         node_t& node = std::move(h).release();
         append_node(node, result);
         return {&node.links_, true, {}};
@@ -1264,7 +1264,7 @@ class value_iterator_proxy {
 #endif  // __cplusplus >= 201703L
     value_iterator_proxy& operator=(const value_iterator_proxy&) = delete;
 
-    bool is_object() const noexcept { return !begin_; }
+    bool is_object() const noexcept { return begin_ == nullptr; }
 
     key_type key() const noexcept {
         if (is_object()) { return get_object_node().key(); }
@@ -1345,13 +1345,13 @@ class value_iterator
     }
 
     void increment() noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(is_object() ? ptr_ != node_traits::get_head(node()) : begin_ <= ptr_ && ptr_ < end_);
         ptr_ = is_object() ? static_cast<void*>(node_traits::get_next(node())) : static_cast<void*>(ptr() + 1);
     }
 
     void decrement() noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(is_object() ? ptr_ != node_traits::get_front(node_traits::get_head(node())) :
                                           begin_ < ptr_ && ptr_ <= end_);
         ptr_ = is_object() ? static_cast<void*>(node_traits::get_prev(node())) : static_cast<void*>(ptr() - 1);
@@ -1360,20 +1360,20 @@ class value_iterator
     template<bool ConstOther>
     bool is_equal_to(const value_iterator<CharT, Alloc, ConstOther>& other) const noexcept {
         assert(is_object() == other.is_object());
-        assert(!is_object() || (!ptr_ && !other.ptr_) || (ptr_ && other.ptr_));
-        uxs_iterator_assert(is_object() ?
-                                !ptr_ || node_traits::get_head(node()) == node_traits::get_head(other.node()) :
-                                begin_ == other.begin_ && end_ == other.end_);
+        assert(!is_object() || (ptr_ == nullptr && other.ptr_ == nullptr) || (ptr_ != nullptr && other.ptr_ != nullptr));
+        uxs_iterator_assert(is_object() ? ptr_ == nullptr ||
+                                              node_traits::get_head(node()) == node_traits::get_head(other.node()) :
+                                          begin_ == other.begin_ && end_ == other.end_);
         return ptr_ == other.ptr_;
     }
 
     value_iterator_proxy<CharT, Alloc, Const> dereference() const noexcept {
-        assert(ptr_);
+        assert(ptr_ != nullptr);
         uxs_iterator_assert(is_object() ? ptr_ != node_traits::get_head(node()) : begin_ <= ptr_ && ptr_ < end_);
         return value_iterator_proxy<CharT, Alloc, Const>(ptr_, begin_);
     }
 
-    bool is_object() const noexcept { return !begin_; }
+    bool is_object() const noexcept { return begin_ == nullptr; }
     list_links_t* node() const noexcept { return static_cast<list_links_t*>(ptr_); }
     value_type* ptr() const noexcept { return static_cast<value_type*>(ptr_); }
 #if UXS_ITERATOR_DEBUG_LEVEL != 0

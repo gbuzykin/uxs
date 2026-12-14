@@ -30,9 +30,9 @@ UXS_EXPORT bool ziparch::open(const char* name, iomode mode) {
 bool ziparch::open_sourced(const void* data, std::size_t sz) {
     close();
     zip_source_t* source = ::zip_source_buffer_create(nullptr, 0, 0, nullptr);
-    if (!source) { return false; }
+    if (source == nullptr) { return false; }
     int flags = 0;
-    if (!data) {
+    if (data == nullptr) {
         flags |= ZIP_TRUNCATE;
     } else if (::zip_source_begin_write(source) != 0 ||
                ::zip_source_write(source, data, static_cast<zip_uint64_t>(sz)) != static_cast<zip_int64_t>(sz) ||
@@ -90,7 +90,7 @@ UXS_EXPORT std::int64_t ziparch::add_file(const char* fname, const void* data, s
     zip_t* zip = static_cast<zip_t*>(zip_.get());
     zip_source_t* source = ::zip_source_buffer_create(nullptr, 0, 0, nullptr);
     std::int64_t index = -1;
-    if (source && ::zip_source_begin_write(source) == 0 &&
+    if (source != nullptr && ::zip_source_begin_write(source) == 0 &&
         ::zip_source_write(source, data, static_cast<zip_uint64_t>(sz)) == static_cast<zip_int64_t>(sz) &&
         ::zip_source_commit_write(source) == 0) {
         index = ::zip_file_add(zip, fname, source, ZIP_FL_ENC_UTF_8);

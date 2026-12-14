@@ -370,7 +370,7 @@ void object_t<CharT, Alloc>::append_node(node_t& node, hash_position_t pos) noex
 template<typename CharT, typename Alloc>
 list_links_t** object_t<CharT, Alloc>::find_hash_position(key_type key, std::size_t hash_code) const noexcept {
     list_links_t** p_bucket_next = &p_->hashtbl()[hash_code % p_->bucket_count];
-    while (*p_bucket_next) {
+    while (*p_bucket_next != nullptr) {
         node_t& node = *node_t::from_links(*p_bucket_next);
         if (node.hash_code_ == hash_code && node.key() == key) { return p_bucket_next; }
         p_bucket_next = &node.bucket_next_;
@@ -388,7 +388,7 @@ template<typename CharT, typename Alloc>
 list_links_t* object_t<CharT, Alloc>::cfind(key_type key) const noexcept {
     const std::size_t hash_code = hasher_t{}(key);
     list_links_t* bucket_next = p_->hashtbl()[hash_code % p_->bucket_count];
-    while (bucket_next) {
+    while (bucket_next != nullptr) {
         const node_t& node = *node_t::from_links(bucket_next);
         if (node.hash_code_ == hash_code && node.key() == key) { return bucket_next; }
         bucket_next = node.bucket_next_;
@@ -401,7 +401,7 @@ std::size_t object_t<CharT, Alloc>::count(key_type key) const noexcept {
     std::size_t count = 0;
     const std::size_t hash_code = hasher_t{}(key);
     list_links_t* bucket_next = p_->hashtbl()[hash_code % p_->bucket_count];
-    while (bucket_next) {
+    while (bucket_next != nullptr) {
         const node_t& node = *node_t::from_links(bucket_next);
         if (node.hash_code_ == hash_code && node.key() == key) { ++count; }
         bucket_next = node.bucket_next_;
@@ -463,7 +463,7 @@ std::size_t object_t<CharT, Alloc>::extract_impl(alloc_type& al, key_type key, C
     const std::size_t hash_code = hasher_t{}(key);
     if (p_->ref_count == 1) {
         list_links_t** p_bucket_next = &p_->hashtbl()[hash_code % p_->bucket_count];
-        while (*p_bucket_next) {
+        while (*p_bucket_next != nullptr) {
             node_t& node = *node_t::from_links(*p_bucket_next);
             if (node.hash_code_ == hash_code && node.key() == key) {
                 dllist_remove(&node.links_);
