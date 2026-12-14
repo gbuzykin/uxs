@@ -56,6 +56,7 @@ struct is_range_formattable<Range, CharT,
 
 }  // namespace detail
 
+// NOLINTBEGIN(readability-avoid-nested-conditional-operator)
 template<typename Range, typename CharT>
 struct format_kind : std::integral_constant<range_format, detail::is_range_formattable<Range, CharT>::value ?
                                                               (detail::is_key_type_defined<Range>::value ?
@@ -65,6 +66,7 @@ struct format_kind : std::integral_constant<range_format, detail::is_range_forma
                                                                         range_format::set) :
                                                                    range_format::sequence) :
                                                               range_format::disabled> {};
+// NOLINTEND(readability-avoid-nested-conditional-operator)
 
 template<typename StrCharT, typename CharT>
 struct format_kind<std::basic_string_view<StrCharT>, CharT>

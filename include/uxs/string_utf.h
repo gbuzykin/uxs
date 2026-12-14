@@ -155,14 +155,14 @@ std::size_t append_escaped_string(StrTy& out, InputIt first, InputIt last, std::
             *--p = '\\';
             special = to_string_view(p, special_buf.data() + special_buf.size());
         }
-        utf_string_adapter<char_type>{}.append(out, first0, first);
+        utf_string_adapter<char_type>{}.append(out, first0, first);  // NOLINT(readability-suspicious-call-argument)
         if (max_width - width < special.size()) { break; }
         width += special.size();
         out += special;
         first0 = result.iter;
         first = first0;
     }
-    utf_string_adapter<char_type>{}.append(out, first0, first);
+    utf_string_adapter<char_type>{}.append(out, first0, first);  // NOLINT(readability-suspicious-call-argument)
     if (width == max_width) { return width; }
     out += quot_char;
     return width + 1;
