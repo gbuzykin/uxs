@@ -3,6 +3,8 @@
 #include "iobuf.h"
 #include "iodevice.h"
 
+#include "uxs/raw_ptr.h"
+
 namespace uxs {
 
 template<typename CharT, typename Alloc = std::allocator<CharT>>
@@ -25,21 +27,21 @@ class basic_devbuf : protected std::allocator_traits<Alloc>::template rebind_all
         : alloc_type(), basic_iobuf<CharT>(iomode::none, iostate_bits::fail), dev_(&dev) {}
     basic_devbuf(iodevice& dev, const Alloc& al) noexcept
         : alloc_type(al), basic_iobuf<CharT>(iomode::none, iostate_bits::fail), dev_(&dev) {}
-    basic_devbuf(iodevice& dev, iomode mode, size_type bufsz = 0) : alloc_type(), dev_(&dev) { initbuf(mode, bufsz); }
-    basic_devbuf(iodevice& dev, iomode mode, size_type bufsz, const Alloc& al) : alloc_type(al), dev_(&dev) {
+    basic_devbuf(iodevice& dev, iomode mode, const Alloc& al = Alloc()) : alloc_type(al), dev_(&dev) { initbuf(mode); }
+    basic_devbuf(iodevice& dev, iomode mode, size_type bufsz, const Alloc& al = Alloc()) : alloc_type(al), dev_(&dev) {
         initbuf(mode, bufsz);
     }
     UXS_EXPORT ~basic_devbuf() override;
     UXS_EXPORT basic_devbuf(basic_devbuf&& other) noexcept;
     UXS_EXPORT basic_devbuf& operator=(basic_devbuf&& other) noexcept;
 
-    iodevice* dev() const noexcept { return dev_; }
-    basic_iobuf<CharT>* tie() const noexcept { return tie_buf_; }
+    iodevice* dev() const noexcept { return dev_.get(); }
+    basic_iobuf<CharT>* tie() const noexcept { return tie_buf_.get(); }
     void settie(basic_iobuf<CharT>* tie) noexcept { tie_buf_ = tie; }
 
     UXS_EXPORT void initbuf(iomode mode, size_type bufsz = 0);
     UXS_EXPORT void freebuf() noexcept;
-    allocator_type get_allocator() const noexcept { return allocator_type(*this); }
+    allocator_type get_allocator() const noexcept { return allocator_type(static_cast<const alloc_type&>(*this)); }
 
  protected:
     UXS_EXPORT int underflow() override;
@@ -63,9 +65,9 @@ class basic_devbuf : protected std::allocator_traits<Alloc>::template rebind_all
     };
 
     struct flexbuf_t;
-    iodevice* dev_ = nullptr;
-    flexbuf_t* buf_ = nullptr;
-    basic_iobuf<char_type>* tie_buf_ = nullptr;
+    raw_ptr<iodevice> dev_;
+    raw_ptr<flexbuf_t> buf_{nullptr};
+    raw_ptr<basic_iobuf<char_type>> tie_buf_{nullptr};
 
     UXS_EXPORT const char_type* find_end_of_ctrl_esc(const char_type* first, const char_type* last) noexcept;
     UXS_EXPORT int write_buf(const void* data, std::size_t sz);

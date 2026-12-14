@@ -193,11 +193,11 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
                 if (specified.find(&*opt) != specified.end()) {
                     is_specified = true;
                 } else if (!is_child_optional) {
-                    if (!first_unspecified) { first_unspecified = &*opt; }
+                    if (first_unspecified == nullptr) { first_unspecified = &*opt; }
                     if (is_specified) { break; }
                 }
             }
-            if (is_specified && first_unspecified) {
+            if (is_specified && first_unspecified != nullptr) {
                 result.status = parsing_status::unspecified_option;
                 result.node = first_unspecified;
                 return false;
@@ -303,7 +303,7 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
         std::size_t width = left_margin + name_.size();
         std::vector<std::basic_string<CharT>> cmd_names;
         cmd_names.reserve(4);
-        for (const auto* p = this->get_parent_command(); p; p = p->get_parent_command()) {
+        for (const auto* p = this->get_parent_command(); p != nullptr; p = p->get_parent_command()) {
             cmd_names.emplace_back(p->name_);
         }
 
