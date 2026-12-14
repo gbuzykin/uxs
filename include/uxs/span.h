@@ -70,7 +70,7 @@ class span {
     }
 
     UXS_CONSTEXPR span subspan(size_type offset, size_type count = dynamic_extent) const {
-        if (offset > size_) { offset = size_; }
+        offset = offset < size_ ? offset : size_;
         return span(begin_ + offset, count < size_ - offset ? count : size_ - offset);
     }
 

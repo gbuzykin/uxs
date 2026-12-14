@@ -198,7 +198,7 @@ template<typename Iter, typename Key, typename KeyFn>
 Iter lower_bound_impl(Iter first, std::size_t count, const Key& k, KeyFn fn) {
     while (count > 0) {
         const std::size_t count2 = count / 2;
-        const auto mid = std::next(first, count2);
+        const auto mid = std::next(first, count2);  // NOLINT(readability-qualified-auto)
         if (fn(*mid) < k) {
             first = std::next(mid);
             count -= count2 + 1;
@@ -212,7 +212,7 @@ template<typename Iter, typename Key, typename KeyFn>
 Iter upper_bound_impl(Iter first, std::size_t count, const Key& k, KeyFn fn) {
     while (count > 0) {
         const std::size_t count2 = count / 2;
-        const auto mid = std::next(first, count2);
+        const auto mid = std::next(first, count2);  // NOLINT(readability-qualified-auto)
         if (!(k < fn(*mid))) {
             first = std::next(mid);
             count -= count2 + 1;
@@ -241,7 +241,7 @@ auto equal_range(Range&& r, const Key& k, KeyFn fn = KeyFn{})
     std::size_t count = static_cast<std::size_t>(std::end(r) - first);
     while (count > 0) {
         const std::size_t count2 = count / 2;
-        const auto mid = std::next(first, count2);
+        const auto mid = std::next(first, count2);  // NOLINT(readability-qualified-auto)
         if (fn(*mid) < k) {
             first = std::next(mid);
             count -= count2 + 1;
@@ -281,7 +281,8 @@ auto binary_emplace_unique_impl(Container& c, const Key& k, std::tuple<Args...>&
 template<typename Container, typename Key, typename... Args, std::size_t... Indices, typename KeyFn>
 auto binary_emplace_new_impl(Container& c, const Key& k, std::tuple<Args...>& args, std::index_sequence<Indices...>,
                              KeyFn fn) -> decltype(std::end(c)) {
-    return c.emplace(lower_bound(c, k, fn), std::forward<Args>(std::get<Indices>(args))...);
+    const auto it = lower_bound(c, k, fn);
+    return c.emplace(it, std::forward<Args>(std::get<Indices>(args))...);
 }
 }  // namespace detail
 
@@ -293,7 +294,9 @@ auto binary_emplace_unique(Container& c, const Key& k, std::tuple<Args...> args,
 
 template<typename Container, typename Val, typename KeyFn = est::identity>
 auto binary_insert_unique(Container& c, Val&& v, KeyFn fn = KeyFn{}) -> std::pair<decltype(std::end(c)), bool> {
-    return binary_emplace_unique(c, fn(v), std::forward_as_tuple(std::forward<Val>(v)), fn);
+    const auto result = binary_find(c, fn(v), fn);
+    if (result.second) { return std::make_pair(result.first, false); }
+    return std::make_pair(c.emplace(result.first, std::forward<Val>(v)), true);
 }
 
 template<typename Container, typename Key, typename KeyFn = est::identity>
@@ -313,7 +316,8 @@ auto binary_emplace_new(Container& c, const Key& k, std::tuple<Args...> args, Ke
 
 template<typename Container, typename Val, typename KeyFn = est::identity>
 auto binary_insert_new(Container& c, Val&& v, KeyFn fn = KeyFn{}) -> decltype(std::end(c)) {
-    return binary_emplace_new(c, fn(v), std::forward_as_tuple(std::forward<Val>(v)), fn);
+    const auto it = lower_bound(c, fn(v), fn);
+    return c.emplace(it, std::forward<Val>(v));
 }
 
 template<typename Container, typename Key, typename KeyFn = est::identity>

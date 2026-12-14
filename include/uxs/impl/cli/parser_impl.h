@@ -269,7 +269,7 @@ template<typename CharT>
 void print_text_with_margin(basic_iobuf<CharT>& out, std::basic_string_view<CharT> text, std::size_t left_margin) {
     auto it = text.begin();
     while (it != text.end()) {
-        auto end_it = std::find(it, text.end(), '\n');
+        auto end_it = std::find(it, text.end(), '\n');  // NOLINT(readability-qualified-auto)
         if (end_it != text.end()) { ++end_it; }
         if (it != text.begin()) { out.fill_n(left_margin, ' '); }
         out.write(est::as_span(&*it, static_cast<std::size_t>(end_it - it)));

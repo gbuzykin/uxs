@@ -160,8 +160,8 @@ UXS_CONSTEXPR auto make_reverse_range(Range&& r) -> iterator_range<std::reverse_
 template<typename Iter, typename = std::enable_if_t<is_random_access_iterator<Iter>::value>>
 UXS_CONSTEXPR iterator_range<Iter> make_subrange(const std::pair<Iter, Iter>& p, std::size_t offset,
                                                  std::size_t count = dynamic_extent) {
-    std::size_t sz = static_cast<std::size_t>(p.second - p.first);
-    if (offset > sz) { offset = sz; }
+    const std::size_t sz = static_cast<std::size_t>(p.second - p.first);
+    offset = offset < sz ? offset : sz;
     return {p.first + offset, p.first + (count < sz - offset ? offset + count : sz)};
 }
 
@@ -169,7 +169,7 @@ template<typename Range>
 UXS_CONSTEXPR auto make_subrange(Range&& r, std::size_t offset, std::size_t count = dynamic_extent)
     -> std::enable_if_t<is_random_access_iterator<decltype(std::end(r))>::value, iterator_range<decltype(std::end(r))>> {
     const std::size_t sz = static_cast<std::size_t>(std::end(r) - std::begin(r));
-    if (offset > sz) { offset = sz; }
+    offset = offset < sz ? offset : sz;
     return {std::begin(r) + offset, std::begin(r) + (count < sz - offset ? offset + count : sz)};
 }
 
@@ -187,6 +187,10 @@ UXS_CONSTEXPR bool operator!=(const iterator_range<IterL>& lhs, const iterator_r
 
 template<typename Iter, typename ValTy, typename Tag, typename RefTy, typename PtrTy, typename DiffTy = std::ptrdiff_t>
 class input_iterator_facade {
+ private:
+    input_iterator_facade() noexcept = default;
+    friend Iter;
+
  public:
     using iterator_category = Tag;
     using value_type = ValTy;
@@ -357,6 +361,10 @@ using container_iterator_facade =
 
 template<typename Func>
 class output_iterator_facade {
+ private:
+    output_iterator_facade() noexcept = default;
+    friend Func;
+
  public:
     using iterator_category = std::output_iterator_tag;
     using value_type = void;

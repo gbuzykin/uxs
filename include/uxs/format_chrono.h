@@ -419,7 +419,7 @@ void format_month(FmtCtx& ctx, std::chrono::month m, const chrono_specs& specs) 
     }
     if (!m.ok()) { report_out_of_bounds_error(); }
     std::tm tm{};
-    tm.tm_mon = static_cast<unsigned>(m) - 1;
+    tm.tm_mon = static_cast<int>(static_cast<unsigned>(m) - 1);
     format_locale(ctx, tm, specs);
 }
 
@@ -452,7 +452,7 @@ void format_day(FmtCtx& ctx, std::chrono::day d, const chrono_specs& specs) {
     }
     if (!d.ok()) { report_out_of_bounds_error(); }
     std::tm tm{};
-    tm.tm_mday = static_cast<unsigned>(d);
+    tm.tm_mday = static_cast<int>(static_cast<unsigned>(d));
     format_locale(ctx, tm, specs);
 }
 
@@ -519,7 +519,7 @@ void format_weekday(FmtCtx& ctx, std::chrono::weekday wd, const chrono_specs& sp
         }
     }
     std::tm tm{};
-    tm.tm_wday = wd.c_encoding();
+    tm.tm_wday = static_cast<int>(wd.c_encoding());
     format_locale(ctx, tm, specs);
 }
 
@@ -546,7 +546,7 @@ void format_mm_dd_yy(StrTy& out, std::chrono::year_month_day ymd) {
 template<typename StrTy>
 void format_day_of_the_year(StrTy& out, std::chrono::year_month_day ymd) {
     const std::chrono::sys_days days{ymd};
-    const int yday = (days - std::chrono::sys_days{ymd.year() / std::chrono::January / 0}).count();
+    const int yday = static_cast<int>((days - std::chrono::sys_days{ymd.year() / std::chrono::January / 0}).count());
     out += '0' + yday / 100;
     append_2digs(out, yday % 100);
 }
@@ -554,10 +554,10 @@ void format_day_of_the_year(StrTy& out, std::chrono::year_month_day ymd) {
 inline void make_tm_for_date(std::tm& tm, std::chrono::year_month_day ymd) {
     const std::chrono::sys_days days{ymd};
     tm.tm_year = static_cast<int>(ymd.year()) - 1900;
-    tm.tm_mon = static_cast<unsigned>(ymd.month()) - 1;
-    tm.tm_mday = static_cast<unsigned>(ymd.day());
-    tm.tm_yday = (days - std::chrono::sys_days{ymd.year() / std::chrono::January / 0}).count();
-    tm.tm_wday = std::chrono::weekday{days}.c_encoding();
+    tm.tm_mon = static_cast<int>(static_cast<unsigned>(ymd.month()) - 1);
+    tm.tm_mday = static_cast<int>(static_cast<unsigned>(ymd.day()));
+    tm.tm_yday = static_cast<int>((days - std::chrono::sys_days{ymd.year() / std::chrono::January / 0}).count());
+    tm.tm_wday = static_cast<int>(std::chrono::weekday{days}.c_encoding());
 }
 
 template<typename FmtCtx>
@@ -719,7 +719,7 @@ void format_yyyy_mm_dd_hh_mm_ss(FmtCtx& ctx, std::chrono::sys_time<Duration> t, 
 
 template<typename StrTy>
 void format_time_zone(StrTy& out, std::chrono::seconds offset, const chrono_specs& specs) {
-    std::chrono::hh_mm_ss hms{offset};
+    const std::chrono::hh_mm_ss hms{offset};
     out += hms.is_negative() ? '-' : '+';
     fmt_chrono::append_2digs(out, static_cast<int>(hms.hours().count() % 100));
     if (specs.modifier != '\0') { out += ':'; }
@@ -812,6 +812,9 @@ void format_duration_default(FmtCtx& ctx, std::chrono::duration<Rep, Period> d, 
 template<typename DerivedFormatterTy, typename Ty, typename CharT>
 struct chrono_formatter {
  private:
+    friend DerivedFormatterTy;
+    chrono_formatter() = default;
+
     fmt_opts opts_;
     std::basic_string_view<CharT> fmt_;
 
@@ -981,7 +984,7 @@ struct formatter<std::chrono::month, CharT>
                 return;
             }
             std::tm tm{};
-            tm.tm_mon = static_cast<unsigned>(m) - 1;
+            tm.tm_mon = static_cast<int>(static_cast<unsigned>(m) - 1);
             fmt_chrono::format_locale(ctx, tm, 'b', '\0', opts);
             return;
         }
@@ -1043,7 +1046,7 @@ struct formatter<std::chrono::weekday, CharT>
                 return;
             }
             std::tm tm{};
-            tm.tm_wday = wd.c_encoding();
+            tm.tm_wday = static_cast<int>(wd.c_encoding());
             fmt_chrono::format_locale(ctx, tm, 'a', '\0', opts);
             return;
         }

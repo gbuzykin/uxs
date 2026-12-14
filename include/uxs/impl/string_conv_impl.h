@@ -427,12 +427,12 @@ void fmt_gen_bin(CharT* p, Ty val, unsigned pos) noexcept {
 template<typename CharT, typename Ty>
 void fmt_gen_bin_with_grouping(CharT* p, Ty val, unsigned pos, const grouping_t<CharT>& grouping) noexcept {
     auto grp_it = grouping.grouping.begin();
-    int cnt = *grp_it;
+    int cnt = static_cast<std::uint8_t>(*grp_it);
     p[--pos] = '0' + static_cast<unsigned>(val & 1);
-    while ((val >>= 1) != 0) {
+    for (val >>= 1; val != 0; val >>= 1) {
         if (--cnt <= 0) {
             p[--pos] = grouping.thousands_sep;
-            cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
+            cnt = static_cast<std::uint8_t>(std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it);
         }
         p[--pos] = '0' + static_cast<unsigned>(val & 1);
     }
@@ -483,12 +483,12 @@ void fmt_gen_oct(CharT* p, Ty val, unsigned pos) noexcept {
 template<typename CharT, typename Ty>
 void fmt_gen_oct_with_grouping(CharT* p, Ty val, unsigned pos, const grouping_t<CharT>& grouping) noexcept {
     auto grp_it = grouping.grouping.begin();
-    int cnt = *grp_it;
+    int cnt = static_cast<std::uint8_t>(*grp_it);
     p[--pos] = '0' + static_cast<unsigned>(val & 7);
-    while ((val >>= 3) != 0) {
+    for (val >>= 3; val != 0; val >>= 3) {
         if (--cnt <= 0) {
             p[--pos] = grouping.thousands_sep;
-            cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
+            cnt = static_cast<std::uint8_t>(std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it);
         }
         p[--pos] = '0' + static_cast<unsigned>(val & 7);
     }
@@ -539,12 +539,12 @@ void fmt_gen_hex_with_grouping(CharT* p, Ty val, unsigned pos, bool uppercase,
                                const grouping_t<CharT>& grouping) noexcept {
     const char* digs = uppercase ? "0123456789ABCDEF" : "0123456789abcdef";
     auto grp_it = grouping.grouping.begin();
-    int cnt = *grp_it;
+    int cnt = static_cast<std::uint8_t>(*grp_it);
     p[--pos] = digs[val & 0xf];
-    while ((val >>= 4) != 0) {
+    for (val >>= 4; val != 0; val >>= 4) {
         if (--cnt <= 0) {
             p[--pos] = grouping.thousands_sep;
-            cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
+            cnt = static_cast<std::uint8_t>(std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it);
         }
         p[--pos] = digs[val & 0xf];
     }
@@ -608,9 +608,9 @@ UXS_FORCE_INLINE Ty divmod(Ty& v) noexcept {
 
 template<typename CharT>
 UXS_FORCE_INLINE unsigned gen_digits(CharT* p, std::uint32_t v, unsigned pos) noexcept {
-    while (v >= 100U) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))); }
+    while (v >= 100U) { copy2(&p[pos -= 2], char_tbl_t::digs100(divmod<100U>(v))); }
     if (v >= 10U) {
-        copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(v)));
+        copy2(&p[pos -= 2], char_tbl_t::digs100(v));
     } else {
         p[--pos] = '0' + static_cast<unsigned>(v);
     }
@@ -619,10 +619,10 @@ UXS_FORCE_INLINE unsigned gen_digits(CharT* p, std::uint32_t v, unsigned pos) no
 
 template<typename CharT>
 UXS_FORCE_INLINE unsigned gen_digits_8(CharT* p, std::uint32_t v, unsigned pos) noexcept {
-    copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v))));
-    copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v))));
-    copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v))));
-    copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(v)));
+    copy2(&p[pos -= 2], char_tbl_t::digs100(divmod<100U>(v)));
+    copy2(&p[pos -= 2], char_tbl_t::digs100(divmod<100U>(v)));
+    copy2(&p[pos -= 2], char_tbl_t::digs100(divmod<100U>(v)));
+    copy2(&p[pos -= 2], char_tbl_t::digs100(v));
     return pos;
 }
 
@@ -636,7 +636,7 @@ UXS_FORCE_INLINE unsigned gen_digits(CharT* p, std::uint64_t v, unsigned pos) no
 
 template<typename CharT>
 UXS_FORCE_INLINE std::uint32_t gen_digits_n(CharT* p, std::uint32_t v, unsigned n, unsigned pos) noexcept {
-    for (; n >= 2; n -= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(static_cast<std::size_t>(divmod<100U>(v)))); }
+    for (; n >= 2; n -= 2) { copy2(&p[pos -= 2], char_tbl_t::digs100(divmod<100U>(v))); }
     if (n != 0) { p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(v)); }
     return v;
 }
@@ -655,12 +655,12 @@ UXS_FORCE_INLINE std::uint64_t gen_digits_n(CharT* p, std::uint64_t v, unsigned 
 template<typename CharT, typename Ty>
 void fmt_gen_dec_with_grouping(CharT* p, Ty val, unsigned pos, const grouping_t<CharT>& grouping) noexcept {
     auto grp_it = grouping.grouping.begin();
-    int cnt = *grp_it;
+    int cnt = static_cast<std::uint8_t>(*grp_it);
     p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(val));
     while (val != 0) {
         if (--cnt <= 0) {
             p[--pos] = grouping.thousands_sep;
-            cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
+            cnt = static_cast<std::uint8_t>(std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it);
         }
         p[--pos] = '0' + static_cast<unsigned>(divmod<10U>(val));
     }
@@ -1015,7 +1015,7 @@ template<typename CharT>
 void fp_dec_fmt_t::generate_integral_long(CharT* p, int len, int n_zeroes, unsigned pos,
                                           const grouping_t<CharT>& grouping) const noexcept {
     auto grp_it = grouping.grouping.begin();
-    int cnt = *grp_it;
+    int cnt = static_cast<std::uint8_t>(*grp_it);
     const char* digs = digs_buf_;
     if (n_zeroes > 0) {
         digs += len - n_zeroes;
@@ -1023,7 +1023,7 @@ void fp_dec_fmt_t::generate_integral_long(CharT* p, int len, int n_zeroes, unsig
         for (int n = n_zeroes; --n != 0;) {
             if (--cnt <= 0) {
                 p[--pos] = grouping.thousands_sep;
-                cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
+                cnt = static_cast<std::uint8_t>(std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it);
             }
             p[--pos] = '0';
         }
@@ -1034,7 +1034,7 @@ void fp_dec_fmt_t::generate_integral_long(CharT* p, int len, int n_zeroes, unsig
     while (digs != digs_buf_) {
         if (--cnt <= 0) {
             p[--pos] = grouping.thousands_sep;
-            cnt = std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it;
+            cnt = static_cast<std::uint8_t>(std::next(grp_it) != grouping.grouping.end() ? *++grp_it : *grp_it);
         }
         p[--pos] = *--digs;
     }
