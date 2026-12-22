@@ -5,16 +5,16 @@ using namespace uxs;
 namespace {
 
 constexpr std::uint64_t msb64 = 1ULL << 63;
-UXS_FORCE_INLINE std::uint64_t lo32(std::uint64_t x) { return x & 0xffffffff; }
-UXS_FORCE_INLINE std::uint64_t hi32(std::uint64_t x) { return x >> 32; }
-template<typename TyH, typename TyL>
-UXS_FORCE_INLINE std::uint64_t make64(TyH hi, TyL lo) {
-    return (static_cast<std::uint64_t>(hi) << 32) | static_cast<std::uint64_t>(lo);
-}
+UXS_FORCE_INLINE constexpr std::uint64_t lo32(std::uint64_t x) { return x & 0xffffffff; }
+UXS_FORCE_INLINE constexpr std::uint64_t hi32(std::uint64_t x) { return x >> 32; }
+UXS_FORCE_INLINE constexpr std::uint64_t make64(std::uint64_t hi, std::uint64_t lo) { return (hi << 32) | lo; }
+UXS_FORCE_INLINE constexpr std::uint64_t shl32(std::uint32_t x) { return static_cast<std::uint64_t>(x) << 32; }
 
-UXS_FORCE_INLINE std::uint64_t umul128(std::uint64_t x, std::uint64_t y, std::uint64_t bias, std::uint64_t& result_hi) {
+UXS_FORCE_INLINE std::uint64_t umul128_bias(std::uint64_t x, std::uint64_t y, std::uint64_t bias,
+                                            std::uint64_t& result_hi) {
     (void)&lo32;
     (void)&hi32;
+    (void)&make64;
 #if UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && defined(_MSC_VER) && defined(_M_X64)
     std::uint64_t result_lo = _umul128(x, y, &result_hi);
     result_hi += _addcarry_u64(0, result_lo, bias, &result_lo);
@@ -42,15 +42,15 @@ UXS_FORCE_INLINE std::uint64_t umul128(std::uint64_t x, std::uint64_t y, std::ui
     result_hi = static_cast<std::uint64_t>(p >> 64);
     return static_cast<std::uint64_t>(p);
 #else
-    return umul128(x, y, 0, result_hi);
+    return umul128_bias(x, y, 0, result_hi);
 #endif
 }
 
-UXS_FORCE_INLINE std::uint64_t umul64x32(std::uint64_t x, std::uint32_t y, std::uint32_t bias,
-                                         std::uint64_t& result_hi) {
+UXS_FORCE_INLINE std::uint64_t umul64x32_bias(std::uint64_t x, std::uint32_t y, std::uint32_t bias,
+                                              std::uint64_t& result_hi) {
 #if UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && \
     ((defined(_MSC_VER) && defined(_M_X64)) || (defined(__GNUC__) && defined(__x86_64__)))
-    return umul128(x, y, bias, result_hi);
+    return umul128_bias(x, y, bias, result_hi);
 #else
     const std::uint64_t lower = lo32(x) * y + bias;
     const std::uint64_t higher = hi32(x) * y + hi32(lower);
@@ -60,7 +60,7 @@ UXS_FORCE_INLINE std::uint64_t umul64x32(std::uint64_t x, std::uint32_t y, std::
 }
 
 #if UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && defined(_MSC_VER) && defined(_M_X64)
-using one_bit_t = unsigned char;
+using one_bit_t = std::uint8_t;
 UXS_FORCE_INLINE one_bit_t add64_carry(std::uint64_t a, std::uint64_t b, std::uint64_t& c, one_bit_t carry = 0) {
     return _addcarry_u64(carry, a, b, &c);
 }
@@ -82,12 +82,12 @@ using one_bit_t = std::uint8_t;
 UXS_FORCE_INLINE one_bit_t add64_carry(std::uint64_t a, std::uint64_t b, std::uint64_t& c, one_bit_t carry = 0) {
     b += carry;
     c = a + b;
-    return c < b || b < carry;
+    return c < b || b < carry ? 1 : 0;
 }
 UXS_FORCE_INLINE one_bit_t sub64_borrow(std::uint64_t a, std::uint64_t b, std::uint64_t& c, one_bit_t borrow = 0) {
     b += borrow;
     c = a - b;
-    return a < b || b < borrow;
+    return a < b || b < borrow ? 1 : 0;
 }
 #endif
 
@@ -168,34 +168,15 @@ UXS_FORCE_INLINE std::uint64_t udiv128(uint128_t x, std::uint64_t y) {
 #endif
 }
 
-}  // namespace
-
-// --------------------------
-
-// Is used by `accum_mantissa<>` template
-std::uint64_t sconv::bignum_mul32(std::uint64_t* x, unsigned sz, std::uint32_t mul, std::uint32_t bias) {
-    assert(sz != 0);
-    std::uint64_t higher = bias;
-    std::uint64_t* x0 = x;
-    x += sz;
-    do {
-        --x;
-        *x = umul64x32(*x, mul, static_cast<std::uint32_t>(higher), higher);
-    } while (x != x0);
-    return higher;
-}
-
-namespace {
-
 inline std::uint64_t bignum_mul(std::uint64_t* x, unsigned sz, std::uint64_t mul) {
     assert(sz != 0);
     std::uint64_t higher = 0;
-    std::uint64_t* x0 = x;
+    std::uint64_t* const x0 = x;
     x += sz - 1;
     *x = umul128(*x, mul, higher);
     while (x != x0) {
         --x;
-        *x = umul128(*x, mul, higher, higher);
+        *x = umul128_bias(*x, mul, higher, higher);
     }
     return higher;
 }
@@ -203,12 +184,12 @@ inline std::uint64_t bignum_mul(std::uint64_t* x, unsigned sz, std::uint64_t mul
 inline std::uint64_t bignum_mul(std::uint64_t* x, const std::uint64_t* y, unsigned sz, std::uint64_t mul) {
     assert(sz != 0);
     std::uint64_t higher = 0;
-    std::uint64_t* x0 = x;
+    std::uint64_t* const x0 = x;
     x += sz - 1, y += sz - 1;
     *x = umul128(*y, mul, higher);
     while (x != x0) {
         --x, --y;
-        *x = umul128(*y, mul, higher, higher);
+        *x = umul128_bias(*y, mul, higher, higher);
     }
     return higher;
 }
@@ -216,18 +197,18 @@ inline std::uint64_t bignum_mul(std::uint64_t* x, const std::uint64_t* y, unsign
 inline std::uint64_t bignum_addmul(std::uint64_t* x, const std::uint64_t* y, unsigned sz, std::uint64_t mul) {
     assert(sz != 0);
     std::uint64_t higher = 0;
-    std::uint64_t* x0 = x;
+    std::uint64_t* const x0 = x;
     x += sz - 1, y += sz - 1;
     one_bit_t carry = add64_carry(*x, umul128(*y, mul, higher), *x);
     while (x != x0) {
         --x, --y;
-        carry = add64_carry(*x, umul128(*y, mul, higher, higher), *x, carry);
+        carry = add64_carry(*x, umul128_bias(*y, mul, higher, higher), *x, carry);
     }
     return higher + carry;
 }
 
 inline void bignum_mul_vec(std::uint64_t* x, const std::uint64_t* y, unsigned sz_x, unsigned sz_y) {
-    std::uint64_t* x0 = x;
+    std::uint64_t* const x0 = x;
     x += sz_x - 1;
     *x = bignum_mul(x + 1, y, sz_y, *x);
     while (x != x0) {
@@ -246,30 +227,30 @@ inline std::uint64_t bignum_submul(std::uint64_t* x, const std::uint64_t* y, uns
     // returns: x[0]...x[sz_x-1]000... - mul * y[0]...y[sz-1], MSB of y[0] is 1
     assert(sz != 0);
     one_bit_t borrow = 0;
-    std::uint64_t* x0 = x;
+    std::uint64_t* const x0 = x;
     x += sz - 1, y += sz - 1;
     std::uint64_t higher = 0;
     const std::uint64_t lower = umul128(*y, mul, higher);
     if (sz > sz_x) {
-        std::uint64_t* x1 = x0 + sz_x;
+        std::uint64_t* const x1 = x0 + sz_x;
         borrow = sub64_borrow(0, lower, *x);
         while (x != x1) {
             --x, --y;
-            borrow = sub64_borrow(0, umul128(*y, mul, higher, higher), *x, borrow);
+            borrow = sub64_borrow(0, umul128_bias(*y, mul, higher, higher), *x, borrow);
         }
     } else {
         borrow = sub64_borrow(*x, lower, *x);
     }
     while (x != x0) {
         --x, --y;
-        borrow = sub64_borrow(*x, umul128(*y, mul, higher, higher), *x, borrow);
+        borrow = sub64_borrow(*x, umul128_bias(*y, mul, higher, higher), *x, borrow);
     }
     return higher + borrow;
 }
 
 inline one_bit_t bignum_add(std::uint64_t* x, const std::uint64_t* y, unsigned sz) {
     assert(sz != 0);
-    std::uint64_t* x0 = x;
+    std::uint64_t* const x0 = x;
     x += sz - 1, y += sz - 1;
     one_bit_t carry = add64_carry(*x, *y, *x);
     while (x != x0) {
@@ -301,30 +282,22 @@ inline std::uint64_t bignum_divmod(std::uint64_t integral, std::uint64_t* x, con
 
 inline std::uint64_t bignum_shift_left(std::uint64_t* x, unsigned sz, unsigned shift) {
     assert(sz != 0);
-    std::uint64_t* x0 = x + sz - 1;
+    std::uint64_t* const x0 = x + sz - 1;
     const std::uint64_t higher = *x >> (64 - shift);
-    while (x != x0) {
-        *x = shl128(*x, *(x + 1), shift);
-        ++x;
-    }
+    for (; x != x0; ++x) { *x = shl128(*x, *(x + 1), shift); }
     *x <<= shift;
     return higher;
 }
 
 inline std::uint64_t bignum_shift_right(std::uint64_t higher, std::uint64_t* x, unsigned sz, unsigned shift) {
     assert(sz != 0);
-    std::uint64_t* x0 = x;
+    std::uint64_t* const x0 = x;
     x += sz - 1;
     const std::uint64_t lower = *x << (64 - shift);
-    while (x != x0) {
-        *x = shr128(*(x - 1), *x, shift);
-        --x;
-    }
+    for (; x != x0; --x) { *x = shr128(*(x - 1), *x, shift); }
     *x = shr128(higher, *x, shift);
     return lower;
 }
-
-// --------------------------
 
 struct bignum_t {
     const std::uint64_t* x;
@@ -333,7 +306,7 @@ struct bignum_t {
 };
 
 constexpr int bigpow10_tbl_size = 19;
-UXS_FORCE_INLINE bignum_t get_bigpow10(std::size_t index) noexcept {
+UXS_FORCE_INLINE bignum_t get_bigpow10(std::size_t index) {
     static UXS_CONSTEXPR_DATA std::uint64_t bigpow10[] = {
         0xde0b6b3a76400000, 0xc097ce7bc90715b3, 0x4b9f100000000000, 0xa70c3c40a64e6c51, 0x999090b65f67d924,
         0x90e40fbeea1d3a4a, 0xbc8955e946fe31cd, 0xcf66f634e1000000, 0xfb5878494ace3a5f, 0x04ab48a04065c723,
@@ -381,7 +354,7 @@ struct uint96_t {
 UXS_FORCE_INLINE std::uint64_t umul96x32(uint96_t x, std::uint32_t y, std::uint64_t& result_hi) {
 #if UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && \
     ((defined(_MSC_VER) && defined(_M_X64)) || (defined(__GNUC__) && defined(__x86_64__)))
-    return umul128(x.hi, static_cast<std::uint64_t>(y) << 32, static_cast<std::uint64_t>(x.lo) * y, result_hi);
+    return umul128_bias(x.hi, shl32(y), static_cast<std::uint64_t>(x.lo) * y, result_hi);
 #else
     const std::uint64_t lower = static_cast<std::uint64_t>(x.lo) * y;
     const std::uint64_t mid = lo32(x.hi) * y + hi32(lower);
@@ -392,20 +365,18 @@ UXS_FORCE_INLINE std::uint64_t umul96x32(uint96_t x, std::uint32_t y, std::uint6
 
 UXS_FORCE_INLINE std::uint64_t umul96x64_higher128(uint96_t x, std::uint64_t y, std::uint64_t& result_hi) {
 #if UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && defined(_MSC_VER) && defined(_M_X64)
-    return umul128(x.hi, y, __umulh(static_cast<std::uint64_t>(x.lo) << 32, y), result_hi);
+    const std::uint64_t mid = __umulh(shl32(x.lo), y);
 #elif UXS_SCONV_USE_COMPILER_EXTENSIONS != 0 && defined(__GNUC__) && defined(__x86_64__)
-    return umul128(x.hi, y,
-                   static_cast<std::uint64_t>(
-                       (static_cast<gcc_ints::uint128>(y) * (static_cast<std::uint64_t>(x.lo) << 32)) >> 64),
-                   result_hi);
+    const std::uint64_t mid = static_cast<std::uint64_t>((static_cast<gcc_ints::uint128>(y) * shl32(x.lo)) >> 64);
 #else
     const std::uint64_t lower = lo32(y) * x.lo;
-    return umul128(x.hi, y, hi32(y) * x.lo + hi32(lower), result_hi);
+    const std::uint64_t mid = hi32(y) * x.lo + hi32(lower);
 #endif
+    return umul128_bias(x.hi, y, mid, result_hi);
 }
 
 constexpr int pow10_max = 344;
-UXS_FORCE_INLINE uint96_t get_cached_pow10(int pow) noexcept {
+UXS_FORCE_INLINE uint96_t get_cached_pow10(int pow) {
     assert(pow >= -pow10_max && pow <= pow10_max);
     static UXS_CONSTEXPR_DATA uint96_t powtbl[] = {
         {0x98ee4a22ecf3188b, 0x9028bed3}, {0xe3e27a444d8d98b7, 0xfd1b1b23}, {0xa9c98d8ccb009506, 0x680efdaf},
@@ -468,8 +439,9 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
     if (mul10 != 1) {
         const std::uint64_t higher = bignum_mul(m10, sz_num, mul10);
         if (higher != 0) {
-            *--m10 = higher;
+            --m10;
             ++sz_num;
+            *m10 = higher;
         }
     }
 
@@ -483,11 +455,15 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
         bignum_shift_left(m10, sz_num, 61 - log);
     } else if (log > 61) {
         const std::uint64_t lower = bignum_shift_right(0, m10, sz_num, log - 61);
-        if (lower != 0) { m10[sz_num++] = lower; }
+        if (lower != 0) {
+            m10[sz_num] = lower;
+            ++sz_num;
+        }
     }
 
-    std::uint64_t m = 0;
+    std::uint64_t mantissa = 0;
     --sz_num;  // count only m10[n] where n > 0
+
     if (index < 0) {
         const int index0 = -1 - index;
         index = std::min<int>(index0, bigpow10_tbl_size - 1);
@@ -515,7 +491,7 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
             denominator.x = big_denominator;
         }
         // After `bignum_divmod` the result can have 1 or 2 left zero bits
-        m = bignum_divmod(m10[0], m10 + 1, denominator.x, sz_num, denominator.sz);
+        mantissa = bignum_divmod(m10[0], m10 + 1, denominator.x, sz_num, denominator.sz);
         sz_num = std::max(sz_num, denominator.sz);
         exp2 -= static_cast<int>(denominator.exp);
     } else {
@@ -530,12 +506,12 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
         }
         // After multiplication the result can have 2 or 3 left zero bits,
         // so shift it left by 1 bit
-        m = m10[0] << 1;
+        mantissa = m10[0] << 1;
     }
 
     // Align mantissa so only 1 left bit is zero
-    if ((m & (1ULL << 62)) == 0) {
-        m <<= 1;
+    if ((mantissa & (1ULL << 62)) == 0) {
+        mantissa <<= 1;
         --exp2;
     }
 
@@ -548,12 +524,12 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
     // Do nearest even rounding
     const std::uint64_t lsb = 1ULL << (63 - n_bits);
     const std::uint64_t half = lsb >> 1;
-    const std::uint64_t frac = m & (lsb - 1);
-    m >>= 63 - n_bits;  // shift mantissa to the right position
+    const std::uint64_t frac = mantissa & (lsb - 1);
+    mantissa >>= 63 - n_bits;  // shift mantissa to the right position
     if (frac > half ||
-        (frac == half && (fp10.nonzero_tail || est::is_odd(m) || bignum_trim_unused(m10 + 1, sz_num) != 0))) {
-        ++m;                                // round to upper value
-        if ((m & (1ULL << n_bits)) != 0) {  // overflow
+        (frac == half && (fp10.nonzero_tail || est::is_odd(mantissa) || bignum_trim_unused(m10 + 1, sz_num) != 0))) {
+        ++mantissa;                                // round to upper value
+        if ((mantissa & (1ULL << n_bits)) != 0) {  // overflow
             // Note: the value can become normalized if `exp == 0` or infinity if `exp == exp_max - 1`
             // Note: in case of overflow mantissa will be zero
             ++exp2;
@@ -561,19 +537,32 @@ std::uint64_t fp10_to_fp2_slow(sconv::fp10_t& fp10, unsigned bpm, int exp_max) n
     }
 
     // Compose floating point value
-    if (exp2 <= 0) { return m; }                                                   // denormalized
-    return (static_cast<std::uint64_t>(exp2) << bpm) | (m & ((1ULL << bpm) - 1));  // normalized
+    if (exp2 <= 0) { return mantissa; }                                                   // denormalized
+    return (static_cast<std::uint64_t>(exp2) << bpm) | (mantissa & ((1ULL << bpm) - 1));  // normalized
 }
 
 }  // namespace
 
+// Is used by `accum_mantissa<>` template
+std::uint64_t sconv::bignum_mul32(std::uint64_t* x, unsigned sz, std::uint32_t mul, std::uint32_t bias) noexcept {
+    assert(sz != 0);
+    std::uint64_t higher = bias;
+    std::uint64_t* const x0 = x;
+    x += sz;
+    do {
+        --x;
+        *x = umul64x32_bias(*x, mul, static_cast<std::uint32_t>(higher), higher);
+    } while (x != x0);
+    return higher;
+}
+
 std::uint64_t sconv::fp10_to_fp2(fp10_t& fp10, unsigned bpm, int exp_max) noexcept {
     const unsigned sz_num = fp10.bits_used;
-    std::uint64_t m = fp10.bits[max_fp10_mantissa_size - sz_num];
+    std::uint64_t mantissa = fp10.bits[max_fp10_mantissa_size - sz_num];
 
     // Note, that decimal mantissa can contain up to 772 digits. So, all numbers with
     // powers less than -772 - 324 = -1096 are zeroes in fact. We round this power to -1100
-    if (m == 0 || fp10.exp < -1100) { return 0; }           // zero
+    if (mantissa == 0 || fp10.exp < -1100) { return 0; }    // zero
     if (fp10.exp > 310) {                                   // too big power even for one specified digit
         return static_cast<std::uint64_t>(exp_max) << bpm;  // infinity
     }
@@ -583,15 +572,15 @@ std::uint64_t sconv::fp10_to_fp2(fp10_t& fp10, unsigned bpm, int exp_max) noexce
 
     // Obtain binary exponent
     const int exp_bias = exp_max >> 1;
-    const int log = static_cast<int>(ulog2(m));
+    const int log = static_cast<int>(ulog2(mantissa));
     int exp2 = 1 + exp_bias + log + exp10to2(fp10.exp);
-    if (log < 63) { m <<= 63 - log; }
+    if (log < 63) { mantissa <<= 63 - log; }
 
     // Obtain binary mantissa
     unsigned shift = 64;
     const uint96_t coef = get_cached_pow10(fp10.exp);
-    std::uint64_t frac = umul96x64_higher128(coef, m, m);
-    if ((m & msb64) == 0) {
+    std::uint64_t frac = umul96x64_higher128(coef, mantissa, mantissa);
+    if ((mantissa & msb64) == 0) {
         --shift;
         --exp2;
     }
@@ -606,27 +595,27 @@ std::uint64_t sconv::fp10_to_fp2(fp10_t& fp10, unsigned bpm, int exp_max) noexce
     const std::uint64_t half = 1ULL << 31;
     shift -= n_bits;
     if (shift < 64) {
-        frac = shr128(m, frac, m, shift);
-        m += add64_carry(frac, half, frac);  // round mantissa
-    } else {                                 // shift == 64
-        m = add64_carry(m, half, frac);      // round mantissa
+        frac = shr128(mantissa, frac, mantissa, shift);
+        mantissa += add64_carry(frac, half, frac);     // round mantissa
+    } else {                                           // shift == 64
+        mantissa = add64_carry(mantissa, half, frac);  // round mantissa
     }
 
     frac >>= 32;  // drop lower 32 bits
     if (frac > half) {
-        ++m;                        // round to upper
+        ++mantissa;                 // round to upper
     } else if (frac >= half - 1) {  // round direction is undefined: use slow algorithm
         return fp10_to_fp2_slow(fp10, bpm, exp_max);
     }
-    if ((m & (1ULL << n_bits)) != 0) {  // overflow
+    if ((mantissa & (1ULL << n_bits)) != 0) {  // overflow
         // Note: the value can become normalized if `exp == 0` or infinity if `exp == exp_max - 1`
         // Note: in case of overflow mantissa will be zero
         ++exp2;
     }
 
     // Compose floating point value
-    if (exp2 <= 0) { return m; }                                                   // denormalized
-    return (static_cast<std::uint64_t>(exp2) << bpm) | (m & ((1ULL << bpm) - 1));  // normalized
+    if (exp2 <= 0) { return mantissa; }                                                   // denormalized
+    return (static_cast<std::uint64_t>(exp2) << bpm) | (mantissa & ((1ULL << bpm) - 1));  // normalized
 }
 
 // --------------------------
@@ -671,12 +660,12 @@ namespace {
 UXS_FORCE_INLINE void fix_fp2(sconv::fp_m64_t& fp2, unsigned bpm, int exp_bias) {
     // Shift binary mantissa so the MSB bit is `1`
     if (fp2.exp > 0) {
-        fp2.m <<= 63 - bpm;
-        fp2.m |= msb64;
+        fp2.mantissa <<= 63 - bpm;
+        fp2.mantissa |= msb64;
     } else {  // handle denormalized form
         const unsigned bpm0 = bpm;
-        bpm = sconv::ulog2(fp2.m);
-        fp2.m <<= 63 - bpm;
+        bpm = sconv::ulog2(fp2.mantissa);
+        fp2.mantissa <<= 63 - bpm;
         fp2.exp -= static_cast<int>(bpm0 - bpm - 1);
     }
     fp2.exp -= exp_bias;
@@ -688,8 +677,8 @@ UXS_FORCE_INLINE int exp2to10(int exp) {
 }
 
 // Compilers should be able to optimize this into the ror instruction
-UXS_FORCE_INLINE std::uint64_t rotr1(std::uint64_t n) { return (n >> 1) | (n << 63); }
-UXS_FORCE_INLINE std::uint64_t rotr2(std::uint64_t n) { return (n >> 2) | (n << 62); }
+UXS_FORCE_INLINE constexpr std::uint64_t rotr1(std::uint64_t x) { return (x >> 1) | (x << 63); }
+UXS_FORCE_INLINE constexpr std::uint64_t rotr2(std::uint64_t x) { return (x >> 2) | (x << 62); }
 
 // Removes trailing zeros and returns the number of zeros removed
 UXS_FORCE_INLINE int remove_trailing_zeros(std::uint64_t& n, int max_remove) {
@@ -720,7 +709,7 @@ void sconv::fp_dec_fmt_t::format(fp_m64_t fp2, unsigned bpm, int exp_bias, fmt_f
     prec_ = prec_ < 0 ? default_prec : (prec_ & 0xffff);
     if (fp_fmt == fmt_flags::none || fp_fmt == fmt_flags::general) { prec_ = std::max(prec_ - 1, 0); }
 
-    if (fp2.m == 0 && fp2.exp == 0) {  // real zero
+    if (fp2.mantissa == 0 && fp2.exp == 0) {  // real zero
         if (fp_fmt == fmt_flags::none || fp_fmt == fmt_flags::general) {
             fixed_ = true;
             if (fp_fmt == fmt_flags::none || !alternate_) { prec_ = 0; }
@@ -746,7 +735,7 @@ void sconv::fp_dec_fmt_t::format(fp_m64_t fp2, unsigned bpm, int exp_bias, fmt_f
 }
 
 void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bias, bool mandatory_frac) noexcept {
-    if (fp2.m == 0 && fp2.exp == 0) {  // real zero
+    if (fp2.mantissa == 0 && fp2.exp == 0) {  // real zero
         fixed_ = true;
         prec_ = mandatory_frac ? 1 : 0;
         n_zeroes_ = prec_ + 1;
@@ -764,7 +753,7 @@ void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bia
     const std::uint64_t half = 1ULL << 31;
     const int cached_exp = prec_ - exp_;
     const uint96_t coef = get_cached_pow10(cached_exp);
-    std::uint64_t frac = umul96x64_higher128(coef, fp2.m, significand_);
+    std::uint64_t frac = umul96x64_higher128(coef, fp2.mantissa, significand_);
     const unsigned shift = 62 - fp2.exp - exp10to2(cached_exp);
     assert(shift > 0 && shift < 64);
     frac = shr128(significand_, frac, significand_, shift);
@@ -774,12 +763,12 @@ void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bia
     // Evaluate acceptable error range to pass roundtrip test
     assert(bpm + shift >= 30);
     const std::uint64_t delta_minus = coef.hi >> (bpm + shift - 30);
-    const std::uint64_t delta_plus = fp2.m == msb64 && fp2.exp > 1 - exp_bias ? (delta_minus >> 1) : delta_minus;
+    const std::uint64_t delta_plus = fp2.mantissa == msb64 && fp2.exp > 1 - exp_bias ? (delta_minus >> 1) : delta_minus;
 
     // Try to remove two digits at once
     const std::uint64_t significand0 = significand_;
-    const std::uint64_t err100_p = frac + (divmod<100U>(significand_) << 32);
-    const std::uint64_t err100_m = (100ULL << 32) - err100_p;
+    const std::uint64_t err100_p = frac + shl32(divmod<100U>(significand_));
+    const std::uint64_t err100_m = shl32(100U) - err100_p;
     if (err100_p < delta_plus) {
         if (err100_m < err100_p || (err100_m == err100_p && est::is_odd(significand_))) { ++significand_; }
         prec_ -= 2;
@@ -789,8 +778,8 @@ void sconv::fp_dec_fmt_t::format_default(fp_m64_t fp2, unsigned bpm, int exp_bia
     } else {
         // Try to remove only one digit
         significand_ = significand0;
-        const std::uint64_t err10_p = frac + (divmod<10U>(significand_) << 32);
-        const std::uint64_t err10_m = (10ULL << 32) - err10_p;
+        const std::uint64_t err10_p = frac + shl32(divmod<10U>(significand_));
+        const std::uint64_t err10_m = shl32(10U) - err10_p;
         if (err10_p < delta_plus) {
             if (err10_m < err10_p || (err10_m == err10_p && est::is_odd(significand_))) { ++significand_; }
             --prec_;
@@ -835,7 +824,7 @@ void sconv::fp_dec_fmt_t::format_short_decimal(const fp_m64_t& fp2, int n_digs, 
     // multiplying the result by a certain power of 10
     const int cached_exp = n_digs - exp_ - 1;
     const uint96_t coef = get_cached_pow10(cached_exp);
-    std::uint64_t frac = umul96x64_higher128(coef, fp2.m, significand_);
+    std::uint64_t frac = umul96x64_higher128(coef, fp2.mantissa, significand_);
     const unsigned shift = 62 - fp2.exp - exp10to2(cached_exp);
     assert(shift > 0 && shift < 64);
     frac = shr128(significand_, frac, significand_, shift);
@@ -845,19 +834,19 @@ void sconv::fp_dec_fmt_t::format_short_decimal(const fp_m64_t& fp2, int n_digs, 
     // Note, that the first digit formally can belong [1, 20) range, so we can get one digit more
     if (fp_fmt != fmt_flags::fixed && significand_ >= get_pow10(n_digs)) {  // one excess digit
         // Remove one excess digit for scientific format
-        const std::uint64_t err = frac + (divmod<100U>(significand_) << 32);
-        if (err > (50ULL << 32)) {
+        const std::uint64_t err = frac + shl32(divmod<100U>(significand_));
+        if (err > shl32(50U)) {
             ++significand_;
-        } else if (err >= (50ULL << 32) - 1) {
+        } else if (err >= shl32(50U) - 1) {
             format_short_decimal_slow(fp2, n_digs, fp_fmt);
             goto finish;
         }
         ++exp_;
     } else {
-        const std::uint64_t err = frac + (divmod<10U>(significand_) << 32);
-        if (err > (5ULL << 32)) {
+        const std::uint64_t err = frac + shl32(divmod<10U>(significand_));
+        if (err > shl32(5U)) {
             ++significand_;
-        } else if (err >= (5ULL << 32) - 1) {
+        } else if (err >= shl32(5U) - 1) {
             format_short_decimal_slow(fp2, n_digs, fp_fmt);
             goto finish;
         }
@@ -892,12 +881,12 @@ void sconv::fp_dec_fmt_t::format_short_decimal_slow(const fp_m64_t& fp2, int n_d
 
     // Calculate upper digs_per_64-aligned decimal exponent and multiplier for correction
     int index = digs_per_64 * 1000000 + exp_ - n_digs;
-    const std::uint64_t mul10 = get_pow10(digs_per_64 - 1 - divmod<digs_per_64>(index));
+    const std::uint64_t mul10 = get_pow10(digs_per_64 - 1 - static_cast<int>(divmod<digs_per_64>(index)));
     index -= 999999;
 
-    const auto mul_and_shift = [&num, &sz_num](std::uint64_t m, std::uint64_t mul, int shift) {
+    const auto mul_and_shift = [&num, &sz_num](std::uint64_t mantissa, std::uint64_t mul, int shift) {
         std::uint64_t digs = 0;
-        num[0] = umul128(m, mul, digs);
+        num[0] = umul128(mantissa, mul, digs);
         if (shift > 0) {
             digs = shl128(digs, num[0], num[0], shift);
         } else if (shift < 0) {
@@ -910,37 +899,38 @@ void sconv::fp_dec_fmt_t::format_short_decimal_slow(const fp_m64_t& fp2, int n_d
 
     if (index > 0) {
         const bignum_t denominator = get_bigpow10(index - 1);
-        significand_ = bignum_divmod(mul_and_shift(fp2.m, mul10, fp2.exp - static_cast<int>(denominator.exp)), num,
-                                     denominator.x, sz_num, denominator.sz);
+        const std::uint64_t integral = mul_and_shift(fp2.mantissa, mul10, fp2.exp - static_cast<int>(denominator.exp));
+        significand_ = bignum_divmod(integral, num, denominator.x, sz_num, denominator.sz);
         if (significand_ != 0 && sz_num < denominator.sz) { sz_num = denominator.sz; }
     } else if (index < 0) {
         const bignum_t multiplier = get_bigpow10(-1 - index);
         const int shift = 2 + fp2.exp + static_cast<int>(multiplier.exp);
         sz_num += multiplier.sz;
-        num[0] = bignum_mul(num + 1, multiplier.x, sz_num - 1, fp2.m);
+        num[0] = bignum_mul(num + 1, multiplier.x, sz_num - 1, fp2.mantissa);
         significand_ = bignum_mul(num, sz_num, mul10);
         if (shift > 0) {
-            significand_ = (significand_ << shift) | bignum_shift_left(num, sz_num, shift);
+            significand_ <<= shift;
+            significand_ |= bignum_shift_left(num, sz_num, shift);
         } else if (shift < 0) {
             num[sz_num] = bignum_shift_right(significand_, num, sz_num, -shift);
             significand_ >>= -shift;
             ++sz_num;
         }
     } else {
-        significand_ = mul_and_shift(fp2.m, mul10, 1 + fp2.exp);
+        significand_ = mul_and_shift(fp2.mantissa, mul10, 1 + fp2.exp);
     }
 
     // Note, that the first digit formally can belong [1, 20) range, so we can get one digit more
     if (fp_fmt != fmt_flags::fixed && significand_ >= get_pow10(n_digs)) {
         ++exp_;  // one excess digit
         // Remove one excess digit for scientific format
-        const unsigned r = static_cast<unsigned>(divmod<100U>(significand_));
+        const unsigned r = divmod<100U>(significand_);
         // Do nearest even rounding
         if (r > 50U || (r == 50U && (est::is_odd(significand_) || bignum_trim_unused(num, sz_num) != 0))) {
             ++significand_;
         }
     } else {
-        const unsigned r = static_cast<unsigned>(divmod<10U>(significand_));
+        const unsigned r = divmod<10U>(significand_);
         // Do nearest even rounding
         if (r > 5U || (r == 5U && (est::is_odd(significand_) || bignum_trim_unused(num, sz_num) != 0))) {
             ++significand_;
@@ -989,12 +979,11 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
 
     if (index > 0) {
         --index;
-
         bignum_t denominator = get_bigpow10(index);
         const unsigned shift = fp2.exp - denominator.exp;
 
-        num[0] = fp2.m << shift;
-        std::uint64_t digs = bignum_divmod(fp2.m >> (64 - shift), num, denominator.x, 1, denominator.sz);
+        num[0] = fp2.mantissa << shift;
+        std::uint64_t digs = bignum_divmod(fp2.mantissa >> (64 - shift), num, denominator.x, 1, denominator.sz);
         assert(digs != 0);
 
         gen_first_digit_pack(digs, digs_first_len);
@@ -1007,13 +996,14 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
             assert(index >= 0);
             const unsigned digs_len = std::min(n_digs, digs_per_64);
             if (digs_len < digs_per_64) {
-                digs = bignum_divmod(bignum_mul(num, sz_num, get_pow10(digs_len)), num, denominator.x, sz_num,
-                                     denominator.sz);
+                const std::uint64_t integral = bignum_mul(num, sz_num, get_pow10(digs_len));
+                digs = bignum_divmod(integral, num, denominator.x, sz_num, denominator.sz);
             } else if (index > 0) {
+                --index;
                 const unsigned prev_denominator_exp = denominator.exp;
-                denominator = get_bigpow10(index - 1);
-                digs = bignum_divmod(bignum_shift_left(num, sz_num, prev_denominator_exp - denominator.exp), num,
-                                     denominator.x, sz_num, denominator.sz);
+                denominator = get_bigpow10(index);
+                const std::uint64_t integral = bignum_shift_left(num, sz_num, prev_denominator_exp - denominator.exp);
+                digs = bignum_divmod(integral, num, denominator.x, sz_num, denominator.sz);
                 if (digs != 0 && sz_num < denominator.sz) { sz_num = denominator.sz; }
             } else {  // division will be not needed in this case (division by 1)
                 digs = bignum_shift_left(num, sz_num, 1 + denominator.exp);
@@ -1022,7 +1012,6 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
             std::fill_n(p, gen_digits(p, digs, digs_len), '0');
             p += digs_len;
             n_digs -= static_cast<int>(digs_len);
-            --index;
         }
     } else {
         std::uint64_t digs = 0;
@@ -1030,11 +1019,11 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
             const bignum_t multiplier = get_bigpow10(-1 - index);
             const unsigned shift = 2 + fp2.exp + multiplier.exp;
             sz_num += multiplier.sz;
-            num[0] = bignum_mul(num + 1, multiplier.x, sz_num - 1, fp2.m);
+            num[0] = bignum_mul(num + 1, multiplier.x, sz_num - 1, fp2.mantissa);
             digs = bignum_shift_left(num, sz_num, shift);
         } else {
-            digs = fp2.m >> (63 - fp2.exp);
-            num[0] = fp2.m << (1 + fp2.exp);
+            digs = fp2.mantissa >> (63 - fp2.exp);
+            num[0] = fp2.mantissa << (1 + fp2.exp);
         }
 
         gen_first_digit_pack(digs, digs_first_len);
@@ -1059,21 +1048,18 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
     if (n_digs > 0) {
         --n_digs;
     } else {
-        --p;
         // Do nearest even rounding
+        --p;
         if (*p > '5' || (*p == '5' && (est::is_odd(*(p - 1) - '0') || bignum_trim_unused(num, sz_num) != 0))) {
             // Round to upper value
-            while (*(p - 1) == '9') {  // trailing zero
-                --p;
-                ++n_digs;
-                if (p == digs_buf_) {
-                    ++exp_;
-                    *p++ = '0';
-                    if (fp_fmt != fmt_flags::fixed) { --n_digs; }
-                    break;
-                }
+            for (; p != digs_buf_ && *(p - 1) == '9'; --p) { ++n_digs; }
+            if (p != digs_buf_) {
+                ++*(p - 1);
+            } else {
+                *p++ = '1';
+                ++exp_;
+                if (fp_fmt != fmt_flags::fixed) { --n_digs; }
             }
-            ++*(p - 1);
         }
     }
 
@@ -1088,10 +1074,7 @@ void sconv::fp_dec_fmt_t::format_long_decimal(const fp_m64_t& fp2, int n_digs, f
             if (n_digs < prec_) {
                 prec_ -= n_digs;
                 n_digs = 0;
-                while (*(p - 1) == '0' && prec_ > 0) {
-                    --p;
-                    --prec_;
-                }
+                for (; *(p - 1) == '0' && prec_ > 0; --p) { --prec_; }
             } else {
                 n_digs -= prec_;
                 prec_ = 0;
