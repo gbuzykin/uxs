@@ -1,6 +1,7 @@
 #pragma once
 
 #include "uxs/memory.h"
+#include "uxs/span.h"
 #include "uxs/string_conv.h"
 
 #include <functional>
@@ -25,9 +26,6 @@ enum class text_briefness { brief = 0, full };
 enum class text_coloring { no_color = 0, colored };
 
 enum class node_type { value = 0, option, option_group, command };
-
-template<typename CharT>
-using value_handler_fn = std::function<bool(std::basic_string_view<CharT>)>;
 
 template<typename CharT>
 class basic_command;
@@ -65,19 +63,21 @@ class basic_node {
 template<typename CharT>
 class basic_value : public basic_node<CharT> {
  public:
-    basic_value(std::basic_string<CharT> label, value_handler_fn<CharT> fn)
+    using value_handler_fn = std::function<bool(std::basic_string_view<CharT>)>;
+
+    basic_value(std::basic_string<CharT> label, value_handler_fn fn)
         : basic_node<CharT>(node_type::value), label_(std::move(label)), handler_(std::move(fn)) {}
     std::unique_ptr<basic_node<CharT>> clone() const override { return est::make_unique<basic_value>(*this); }
 
     const std::basic_string<CharT>& get_label() const noexcept { return label_; }
-    const value_handler_fn<CharT>& get_handler() const noexcept { return handler_; }
+    const value_handler_fn& get_handler() const noexcept { return handler_; }
 
     bool is_multiple() const noexcept { return is_multiple_; }
     void set_multiple(bool v) { is_multiple_ = v; }
 
  private:
     std::basic_string<CharT> label_;
-    value_handler_fn<CharT> handler_;
+    value_handler_fn handler_;
     bool is_multiple_ = false;
 };
 
@@ -165,7 +165,7 @@ bool basic_option_node<CharT>::traverse_options(const EnumFn& fn) {
 template<typename CharT>
 struct parsing_result {
     parsing_status status;
-    int argc_parsed;
+    std::size_t args_parsed;
     const basic_node<CharT>* node;
     explicit operator bool() const { return status == parsing_status::ok; }
 };
@@ -204,7 +204,7 @@ class basic_command : public basic_node<CharT> {
     const std::function<void()>& get_handler() const noexcept { return handler_; }
     void set_handler(std::function<void()> fn) { handler_ = std::move(fn); }
 
-    parsing_result<CharT> parse(int argc, const CharT* const* argv) const { return parse(this, argc, argv); }
+    parsing_result<CharT> parse(est::span<const CharT*> args) const { return parse(this, args); }
 
     UXS_EXPORT std::basic_string<CharT> make_man_page(text_coloring coloring) const;
 
@@ -217,7 +217,7 @@ class basic_command : public basic_node<CharT> {
     std::map<std::basic_string_view<CharT>, std::unique_ptr<basic_command>> subcommands_;
     std::function<void()> handler_;
 
-    UXS_EXPORT static parsing_result<CharT> parse(const basic_command* cmd, int argc, const CharT* const* argv);
+    UXS_EXPORT static parsing_result<CharT> parse(const basic_command* cmd, est::span<const CharT*> args);
 };
 
 template<typename CharT>
@@ -250,8 +250,10 @@ template<typename CharT>
 class basic_value_wrapper {
  public:
     explicit basic_value_wrapper(std::unique_ptr<basic_value<CharT>> ptr) noexcept : ptr_(std::move(ptr)) {}
-    basic_value_wrapper(std::basic_string<CharT> label, value_handler_fn<CharT> fn)
-        : ptr_(est::make_unique<basic_value<CharT>>(std::move(label), std::move(fn))) {}
+    template<typename Func, typename = std::void_t<est::invoke_result_t<Func, std::basic_string_view<CharT>>>>
+    basic_value_wrapper(std::basic_string<CharT> label, Func&& fn)
+        : basic_value_wrapper(label, std::forward<Func>(fn),
+                              std::is_same<est::invoke_result_t<Func, std::basic_string_view<CharT>>, bool>()) {}
 
     basic_value_wrapper clone() const {
         return basic_value_wrapper(est::static_pointer_cast<basic_value<CharT>>(ptr_->clone()));
@@ -283,6 +285,24 @@ class basic_value_wrapper {
 
  private:
     std::unique_ptr<basic_value<CharT>> ptr_;
+
+    template<typename Func>
+    struct value_handler_wrapper {
+        Func fn_;
+        bool operator()(std::basic_string_view<CharT> arg) {
+            fn_(arg);
+            return true;
+        }
+    };
+
+    template<typename Func>
+    basic_value_wrapper(std::basic_string<CharT> label, Func&& fn, std::true_type /* fn returns true */)
+        : ptr_(est::make_unique<basic_value<CharT>>(std::move(label), std::forward<Func>(fn))) {}
+
+    template<typename Func>
+    basic_value_wrapper(std::basic_string<CharT> label, Func&& fn, std::false_type /* fn returns true */)
+        : ptr_(est::make_unique<basic_value<CharT>>(std::move(label),
+                                                    value_handler_wrapper<Func>{std::forward<Func>(fn)})) {}
 };
 
 template<typename CharT>
@@ -488,158 +508,113 @@ class basic_command_wrapper {
 };
 
 inline basic_overview_wrapper<char> overview(std::string_view text) { return basic_overview_wrapper<char>(text); }
+
 inline basic_command_wrapper<char> command(std::string name) { return basic_command_wrapper<char>(std::move(name)); }
+
 inline basic_option_wrapper<char> option(std::initializer_list<std::string_view> keys) {
     return basic_option_wrapper<char>(keys).optional();
 }
+
 inline basic_option_wrapper<char> required(std::initializer_list<std::string_view> keys) {
     return basic_option_wrapper<char>(keys);
 }
 
+template<typename Func>
+basic_value_wrapper<char> value(std::string name, Func&& fn) {
+    return basic_value_wrapper<char>(std::move(name), std::forward<Func>(fn));
+}
+
 inline basic_value_wrapper<char> value(std::string name, std::string_view& s) {
-    return basic_value_wrapper<char>(std::move(name), [&s](std::string_view arg) {
-        s = arg;
-        return true;
-    });
+    return value(std::move(name), [&s](std::string_view arg) { s = arg; });
 }
 
 inline basic_value_wrapper<char> value(std::string name, std::string& s) {
-    return basic_value_wrapper<char>(std::move(name), [&s](std::string_view arg) {
-        s = std::string(arg);
-        return true;
-    });
+    return value(std::move(name), [&s](std::string_view arg) { s = std::string(arg); });
 }
 
-template<typename Ty>
+template<typename Ty, typename = std::enable_if_t<is_to_string_convertible<Ty, char>::value>>
 basic_value_wrapper<char> value(std::string name, Ty& v) {
-    return basic_value_wrapper<char>(std::move(name), [&v](std::string_view arg) { return !!from_string_v(arg, v); });
+    return value(std::move(name), [&v](std::string_view arg) { return !!from_string_v(arg, v); });
 }
 
-template<typename Ty, typename ConvFn>
-basic_value_wrapper<char> value(std::string name, Ty& v, ConvFn&& fn) {
-    return basic_value_wrapper<char>(std::move(name), [&v, &fn](std::string_view arg) { return fn(arg, v); });
+template<typename Func>
+basic_value_wrapper<char> values(std::string name, Func&& fn) {
+    return basic_value_wrapper<char>(std::move(name), std::forward<Func>(fn)).multiple();
 }
 
 inline basic_value_wrapper<char> values(std::string name, std::vector<std::string_view>& vec) {
-    return basic_value_wrapper<char>(std::move(name),
-                                     [&vec](std::string_view arg) {
-                                         vec.emplace_back(arg);
-                                         return true;
-                                     })
-        .multiple();
+    return values(std::move(name), [&vec](std::string_view arg) { vec.emplace_back(arg); });
 }
 
 inline basic_value_wrapper<char> values(std::string name, std::vector<std::string>& vec) {
-    return basic_value_wrapper<char>(std::move(name),
-                                     [&vec](std::string_view arg) {
-                                         vec.emplace_back(arg);
-                                         return true;
-                                     })
-        .multiple();
+    return values(std::move(name), [&vec](std::string_view arg) { vec.emplace_back(arg); });
 }
 
-template<typename Ty>
+template<typename Ty, typename = std::enable_if_t<is_to_string_convertible<Ty, char>::value>>
 basic_value_wrapper<char> values(std::string name, std::vector<Ty>& vec) {
-    return basic_value_wrapper<char>(std::move(name),
-                                     [&vec](std::string_view arg) {
-                                         Ty v;
-                                         if (!from_string_v(arg, v)) { return false; }
-                                         vec.emplace_back(v);
-                                         return true;
-                                     })
-        .multiple();
-}
-
-template<typename Ty, typename ConvFn>
-basic_value_wrapper<char> values(std::string name, std::vector<Ty>& vec, ConvFn&& fn) {
-    return basic_value_wrapper<char>(std::move(name),
-                                     [&vec, &fn](std::string_view arg) {
-                                         Ty v;
-                                         if (!fn(arg, v)) { return false; }
-                                         vec.emplace_back(v);
-                                         return true;
-                                     })
-        .multiple();
+    return values(std::move(name), [&vec](std::string_view arg) {
+        Ty v;
+        if (!from_string_v(arg, v)) { return false; }
+        vec.emplace_back(std::move(v));
+        return true;
+    });
 }
 
 inline basic_overview_wrapper<wchar_t> overview(std::wstring_view text) {
     return basic_overview_wrapper<wchar_t>(text);
 }
+
 inline basic_command_wrapper<wchar_t> command(std::wstring name) {
     return basic_command_wrapper<wchar_t>(std::move(name));
 }
+
 inline basic_option_wrapper<wchar_t> option(std::initializer_list<std::wstring_view> keys) {
     return basic_option_wrapper<wchar_t>(keys).optional();
 }
+
 inline basic_option_wrapper<wchar_t> required(std::initializer_list<std::wstring_view> keys) {
     return basic_option_wrapper<wchar_t>(keys);
 }
 
+template<typename Func>
+basic_value_wrapper<wchar_t> value(std::wstring name, Func&& fn) {
+    return basic_value_wrapper<wchar_t>(std::move(name), std::forward<Func>(fn));
+}
+
 inline basic_value_wrapper<wchar_t> value(std::wstring name, std::wstring_view& s) {
-    return basic_value_wrapper<wchar_t>(std::move(name), [&s](std::wstring_view arg) {
-        s = arg;
-        return true;
-    });
+    return value(std::move(name), [&s](std::wstring_view arg) { s = arg; });
 }
 
 inline basic_value_wrapper<wchar_t> value(std::wstring name, std::wstring& s) {
-    return basic_value_wrapper<wchar_t>(std::move(name), [&s](std::wstring_view arg) {
-        s = std::wstring(arg);
-        return true;
-    });
+    return value(std::move(name), [&s](std::wstring_view arg) { s = std::wstring(arg); });
 }
 
-template<typename Ty>
+template<typename Ty, typename = std::enable_if_t<is_to_string_convertible<Ty, wchar_t>::value>>
 basic_value_wrapper<wchar_t> value(std::wstring name, Ty& v) {
-    return basic_value_wrapper<wchar_t>(std::move(name),
-                                        [&v](std::wstring_view arg) { return !!from_string_v(arg, v); });
+    return value(std::move(name), [&v](std::wstring_view arg) { return !!from_string_v(arg, v); });
 }
 
-template<typename Ty, typename ConvFn>
-basic_value_wrapper<wchar_t> value(std::wstring name, Ty& v, ConvFn&& fn) {
-    return basic_value_wrapper<wchar_t>(std::move(name), [&v, &fn](std::wstring_view arg) { return fn(arg, v); });
+template<typename Func>
+basic_value_wrapper<wchar_t> values(std::wstring name, Func&& fn) {
+    return basic_value_wrapper<wchar_t>(std::move(name), std::forward<Func>(fn)).multiple();
 }
 
 inline basic_value_wrapper<wchar_t> values(std::wstring name, std::vector<std::wstring_view>& vec) {
-    return basic_value_wrapper<wchar_t>(std::move(name),
-                                        [&vec](std::wstring_view arg) {
-                                            vec.emplace_back(arg);
-                                            return true;
-                                        })
-        .multiple();
+    return values(std::move(name), [&vec](std::wstring_view arg) { vec.emplace_back(arg); });
 }
 
 inline basic_value_wrapper<wchar_t> values(std::wstring name, std::vector<std::wstring>& vec) {
-    return basic_value_wrapper<wchar_t>(std::move(name),
-                                        [&vec](std::wstring_view arg) {
-                                            vec.emplace_back(arg);
-                                            return true;
-                                        })
-        .multiple();
+    return values(std::move(name), [&vec](std::wstring_view arg) { vec.emplace_back(arg); });
 }
 
-template<typename Ty>
+template<typename Ty, typename = std::enable_if_t<is_to_string_convertible<Ty, wchar_t>::value>>
 basic_value_wrapper<wchar_t> values(std::wstring name, std::vector<Ty>& vec) {
-    return basic_value_wrapper<wchar_t>(std::move(name),
-                                        [&vec](std::wstring_view arg) {
-                                            Ty v;
-                                            if (!from_string_v(arg, v)) { return false; }
-                                            vec.emplace_back(v);
-                                            return true;
-                                        })
-        .multiple();
-}
-
-template<typename Ty, typename ConvFn>
-basic_value_wrapper<wchar_t> values(std::wstring name, std::vector<Ty>& vec, ConvFn&& fn) {
-    return basic_value_wrapper<wchar_t>(std::move(name),
-                                        [&vec, &fn](std::wstring_view arg) {
-                                            Ty v;
-                                            if (!fn(arg, v)) { return false; }
-                                            vec.emplace_back(v);
-                                            return true;
-                                        })
-        .multiple();
+    return values(std::move(name), [&vec](std::wstring_view arg) {
+        Ty v;
+        if (!from_string_v(arg, v)) { return false; }
+        vec.emplace_back(std::move(v));
+        return true;
+    });
 }
 
 }  // namespace cli

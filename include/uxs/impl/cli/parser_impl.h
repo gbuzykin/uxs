@@ -56,12 +56,11 @@ void basic_command<CharT>::add_subcommand(std::unique_ptr<basic_command<CharT>> 
 // --------------------------
 
 template<typename CharT>
-parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int argc, const CharT* const* argv) {
-    const int argc0 = argc;
-    --argc, ++argv;
+parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, est::span<const CharT*> args) {
+    std::size_t n_arg = 0;
     if (cmd->get_handler()) { cmd->get_handler()(); }
-    for (; argc > 0; --argc, ++argv) {
-        const std::basic_string_view<CharT> arg(*argv);
+    for (; n_arg < args.size(); ++n_arg) {
+        const std::basic_string_view<CharT> arg(args[n_arg]);
         auto subcmd_it = cmd->subcommands_.find(arg);
         if (subcmd_it == cmd->subcommands_.end()) { break; }
         cmd = &*subcmd_it->second;
@@ -86,24 +85,25 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
         return cmd->opt_map_.end();
     };
 
-    const auto parse_value = [cmd, &find_option_by_key, &argc, &argv](const basic_value<CharT>& val,
-                                                                      std::size_t n_prefix) {
-        const int argc0 = argc;
-        if (argc > 0) {
+    const auto parse_value = [cmd, &find_option_by_key, args, &n_arg](const basic_value<CharT>& val,
+                                                                      std::size_t prefix_len) {
+        const unsigned n_arg0 = n_arg;
+        if (n_arg < args.size()) {
             if (!val.is_multiple() && !val.is_optional()) {
-                const std::basic_string_view<CharT> arg(*argv + n_prefix);
-                if (val.get_handler()(arg)) { --argc, ++argv; }
+                const std::basic_string_view<CharT> arg(args[n_arg] + prefix_len);
+                if (val.get_handler()(arg)) { ++n_arg; }
             } else {
-                for (const int argc1 = val.is_multiple() ? 0 : argc - 1; argc > argc1; --argc, ++argv) {
-                    const std::basic_string_view<CharT> arg(*argv + n_prefix);
-                    if ((n_prefix == 0 && find_option_by_key(arg) != cmd->opt_map_.end()) || !val.get_handler()(arg)) {
+                const std::size_t n_arg_limit = val.is_multiple() ? args.size() : n_arg + 1;
+                for (; n_arg < n_arg_limit; ++n_arg) {
+                    const std::basic_string_view<CharT> arg(args[n_arg] + prefix_len);
+                    if ((prefix_len == 0 && find_option_by_key(arg) != cmd->opt_map_.end()) || !val.get_handler()(arg)) {
                         break;
                     }
-                    n_prefix = 0;
+                    prefix_len = 0;
                 }
             }
         }
-        return argc0 != argc;
+        return n_arg0 != n_arg;
     };
 
     std::unordered_set<const basic_option_node<CharT>*> specified;
@@ -111,21 +111,21 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
 
     auto val_it = cmd->values_.begin();
     std::size_t count_multiple = 0;
-    while (argc > 0) {
-        const std::basic_string_view<CharT> arg(*argv);
+    while (n_arg < args.size()) {
+        const std::basic_string_view<CharT> arg(args[n_arg]);
         auto opt_it = find_option_by_key(arg);
         if (opt_it != cmd->opt_map_.end()) {
-            std::size_t n_prefix = opt_it->first.size();
-            if (arg.size() == n_prefix) {
-                n_prefix = 0;
-                --argc, ++argv;
+            std::size_t prefix_len = opt_it->first.size();
+            if (arg.size() == prefix_len) {
+                prefix_len = 0;
+                ++n_arg;
             }
             const auto& opt = *opt_it->second;
             for (const auto& val : opt.get_values()) {
-                if (parse_value(*val, n_prefix)) {
-                    n_prefix = 0;
-                } else if (n_prefix != 0 || !val->is_optional()) {
-                    return {parsing_status::invalid_value, argc0 - argc, &*val};
+                if (parse_value(*val, prefix_len)) {
+                    prefix_len = 0;
+                } else if (prefix_len != 0 || !val->is_optional()) {
+                    return {parsing_status::invalid_value, n_arg, &*val};
                 }
             }
             if (opt.get_handler()) { opt.get_handler()(); }
@@ -134,7 +134,7 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
             do {
                 const auto& val = *val_it;
                 if (val->get_handler()(arg)) {
-                    --argc, ++argv;
+                    ++n_arg;
                     if (!val->is_multiple()) {
                         ++val_it;
                     } else {
@@ -146,11 +146,11 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
                     ++val_it;
                     count_multiple = 0;
                 } else {
-                    return {parsing_status::invalid_value, argc0 - argc, &*val};
+                    return {parsing_status::invalid_value, n_arg, &*val};
                 }
             } while (val_it != cmd->values_.end());
         } else {
-            return {parsing_status::unknown_option, argc0 - argc, cmd};
+            return {parsing_status::unknown_option, n_arg, cmd};
         }
     }
 
@@ -158,10 +158,10 @@ parsing_result<CharT> basic_command<CharT>::parse(const basic_command* cmd, int 
 
     while (val_it != cmd->values_.end()) {
         const auto& val = *val_it++;
-        if (!val->is_optional()) { return {parsing_status::unspecified_value, argc0 - argc, &*val}; }
+        if (!val->is_optional()) { return {parsing_status::unspecified_value, n_arg, &*val}; }
     }
 
-    parsing_result<CharT> result{parsing_status::ok, argc0 - argc, cmd};
+    parsing_result<CharT> result{parsing_status::ok, n_arg, cmd};
 
     cmd->opts_->traverse_options([&specified, &optional, &result](const basic_option_node<CharT>& node) {
         if (node.get_type() != node_type::option_group) {
@@ -288,16 +288,16 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
     static const unsigned max_margin = 24;
     static const unsigned gap = 2;
 
-    basic_oflatbuf<CharT> osb;
+    basic_oflatbuf<CharT> out;
     const bool start_with_nl = !overview_.empty() && overview_.front() == '\n';
     const bool end_width_nl = !overview_.empty() && overview_.back() == '\n';
 
-    const auto print_usage = [this, &osb, start_with_nl, end_width_nl, coloring]() {
-        if (coloring == text_coloring::colored) { osb.write(color_br_white); }
+    const auto print_usage = [this, &out, start_with_nl, end_width_nl, coloring]() {
+        if (coloring == text_coloring::colored) { out.write(color_br_white); }
         const auto label_usage = string_literal<CharT, 'U', 'S', 'A', 'G', 'E', ':', ' '>{}();
-        osb.write(label_usage);
-        if (coloring == text_coloring::colored) { osb.write(color_normal); }
-        if (start_with_nl) { osb.put('\n').fill_n(tab_size, ' '); }
+        out.write(label_usage);
+        if (coloring == text_coloring::colored) { out.write(color_normal); }
+        if (start_with_nl) { out.put('\n').fill_n(tab_size, ' '); }
 
         const std::size_t left_margin = start_with_nl ? tab_size : label_usage.size();
         std::size_t width = left_margin + name_.size();
@@ -307,16 +307,16 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
             cmd_names.emplace_back(p->name_);
         }
 
-        if (coloring == text_coloring::colored) { osb.write(color_green); }
+        if (coloring == text_coloring::colored) { out.write(color_green); }
         for (const auto& name : est::make_reverse_range(cmd_names)) {
             width += 1 + name.size();
-            osb.write(name).put(' ');
+            out.write(name).put(' ');
         }
-        osb.write(name_);
+        out.write(name_);
         for (const auto& val : values_) {
             const auto& label = val->get_label();
             width += 1 + label.size();
-            osb.put(' ').write(label);
+            out.put(' ').write(label);
         }
 
         const auto& opts = opts_->get_children();
@@ -332,36 +332,36 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
             for (const auto& s : opts_str) {
                 if (width + s.size() + 1 > max_width) {
                     width = left_margin + tab_size - 1;
-                    osb.put('\n').fill_n(width, ' ');
+                    out.put('\n').fill_n(width, ' ');
                 }
                 width += s.size() + 1;
-                osb.put(' ').write(s);
+                out.put(' ').write(s);
             }
         }
 
         if (!subcommands_.empty()) {
             const auto label_subcommand = string_literal<CharT, '{', 'S', 'U', 'B', 'C', 'O', 'M', 'M', 'A', 'N', 'D',
                                                          '}', ' ', '.', '.', '.'>{}();
-            osb.put('\n').fill_n(left_margin, ' ');
-            for (const auto& name : est::make_reverse_range(cmd_names)) { osb.write(name).put(' '); }
-            osb.write(name_).put(' ').write(label_subcommand);
+            out.put('\n').fill_n(left_margin, ' ');
+            for (const auto& name : est::make_reverse_range(cmd_names)) { out.write(name).put(' '); }
+            out.write(name_).put(' ').write(label_subcommand);
         }
-        if (coloring == text_coloring::colored) { osb.write(color_normal); }
-        osb.put('\n');
-        if (end_width_nl) { osb.put('\n'); }
+        if (coloring == text_coloring::colored) { out.write(color_normal); }
+        out.put('\n');
+        if (end_width_nl) { out.put('\n'); }
     };
 
-    const auto print_parameters = [this, &osb, end_width_nl, coloring]() {
+    const auto print_parameters = [this, &out, end_width_nl, coloring]() {
         if (std::all_of(values_.begin(), values_.end(),
                         [](decltype(*values_.cbegin()) val) { return val->get_doc().empty(); })) {
             return;
         }
 
-        if (coloring == text_coloring::colored) { osb.write(color_br_white); }
+        if (coloring == text_coloring::colored) { out.write(color_br_white); }
         const auto label_parameters =
             string_literal<CharT, 'P', 'A', 'R', 'A', 'M', 'E', 'T', 'E', 'R', 'S', ':', ' '>{}();
-        osb.write(label_parameters);
-        if (coloring == text_coloring::colored) { osb.write(color_normal); }
+        out.write(label_parameters);
+        if (coloring == text_coloring::colored) { out.write(color_normal); }
 
         const std::size_t width = std::min<std::size_t>(
             max_margin, std::accumulate(values_.begin(), values_.end(), std::size_t(0),
@@ -371,23 +371,23 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
         for (const auto& val : values_) {
             if (val->get_doc().empty()) { continue; }
             const bool start_from_new_line = val->get_label().size() > max_margin;
-            if (coloring == text_coloring::colored) { osb.write(color_green); }
-            osb.put('\n').fill_n(tab_size, ' ').write(val->get_label());
-            if (coloring == text_coloring::colored) { osb.write(color_normal); }
+            if (coloring == text_coloring::colored) { out.write(color_green); }
+            out.put('\n').fill_n(tab_size, ' ').write(val->get_label());
+            if (coloring == text_coloring::colored) { out.write(color_normal); }
             if (start_from_new_line) {
-                osb.put('\n').fill_n(tab_size + gap + max_margin, ' ');
+                out.put('\n').fill_n(tab_size + gap + max_margin, ' ');
             } else {
-                osb.fill_n(width + gap - val->get_label().size(), ' ');
+                out.fill_n(width + gap - val->get_label().size(), ' ');
             }
-            detail::print_text_with_margin<CharT>(osb, val->get_doc(),
+            detail::print_text_with_margin<CharT>(out, val->get_doc(),
                                                   tab_size + gap + (start_from_new_line ? max_margin : width));
         }
 
-        osb.put('\n');
-        if (end_width_nl) { osb.put('\n'); }
+        out.put('\n');
+        if (end_width_nl) { out.put('\n'); }
     };
 
-    const auto print_options = [this, &osb, end_width_nl, coloring]() {
+    const auto print_options = [this, &out, end_width_nl, coloring]() {
         std::vector<std::basic_string<CharT>> opts_str;
         opts_str.reserve(32);
         opts_->traverse_options([&opts_str](const basic_option_node<CharT>& node) {
@@ -397,48 +397,48 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
 
         if (opts_str.empty()) { return; }
 
-        if (coloring == text_coloring::colored) { osb.write(color_br_white); }
+        if (coloring == text_coloring::colored) { out.write(color_br_white); }
         const auto label_options = string_literal<CharT, 'O', 'P', 'T', 'I', 'O', 'N', 'S', ':', ' '>{}();
-        osb.write(label_options);
-        if (coloring == text_coloring::colored) { osb.write(color_normal); }
+        out.write(label_options);
+        if (coloring == text_coloring::colored) { out.write(color_normal); }
 
         const std::size_t width = std::min<std::size_t>(
             max_margin,
             std::accumulate(opts_str.begin(), opts_str.end(), std::size_t(0),
                             [](std::size_t w, decltype(*opts_str.cbegin()) s) { return std::max(w, s.size()); }));
         auto opts_str_it = opts_str.begin();
-        opts_->traverse_options([&osb, &opts_str_it, width, coloring](const basic_option_node<CharT>& node) {
+        opts_->traverse_options([&out, &opts_str_it, width, coloring](const basic_option_node<CharT>& node) {
             if (node.get_doc().empty()) { return true; }
             const auto& s = *opts_str_it++;
             const bool start_from_new_line = s.size() > max_margin;
-            if (coloring == text_coloring::colored) { osb.write(color_green); }
-            osb.put('\n').fill_n(tab_size, ' ').write(s);
-            if (coloring == text_coloring::colored) { osb.write(color_normal); }
+            if (coloring == text_coloring::colored) { out.write(color_green); }
+            out.put('\n').fill_n(tab_size, ' ').write(s);
+            if (coloring == text_coloring::colored) { out.write(color_normal); }
             if (start_from_new_line) {
-                osb.put('\n').fill_n(tab_size + gap + max_margin, ' ');
+                out.put('\n').fill_n(tab_size + gap + max_margin, ' ');
             } else {
-                osb.fill_n(width + gap - s.size(), ' ');
+                out.fill_n(width + gap - s.size(), ' ');
             }
-            detail::print_text_with_margin<CharT>(osb, node.get_doc(),
+            detail::print_text_with_margin<CharT>(out, node.get_doc(),
                                                   tab_size + gap + (start_from_new_line ? max_margin : width));
             return true;
         });
 
-        osb.put('\n');
-        if (end_width_nl) { osb.put('\n'); }
+        out.put('\n');
+        if (end_width_nl) { out.put('\n'); }
     };
 
-    const auto print_subcommands = [this, &osb, end_width_nl, coloring]() {
+    const auto print_subcommands = [this, &out, end_width_nl, coloring]() {
         if (std::all_of(subcommands_.begin(), subcommands_.end(),
                         [](decltype(*subcommands_.cbegin()) item) { return item.second->get_doc().empty(); })) {
             return;
         }
 
-        if (coloring == text_coloring::colored) { osb.write(color_br_white); }
+        if (coloring == text_coloring::colored) { out.write(color_br_white); }
         const auto label_subcommands =
             string_literal<CharT, 'S', 'U', 'B', 'C', 'O', 'M', 'M', 'A', 'N', 'D', 'S', ':', ' '>{}();
-        osb.write(label_subcommands);
-        if (coloring == text_coloring::colored) { osb.write(color_normal); }
+        out.write(label_subcommands);
+        if (coloring == text_coloring::colored) { out.write(color_normal); }
 
         const std::size_t width = std::min<std::size_t>(
             max_margin, std::accumulate(subcommands_.begin(), subcommands_.end(), std::size_t(0),
@@ -448,36 +448,36 @@ std::basic_string<CharT> basic_command<CharT>::make_man_page(text_coloring color
         for (const auto& subcmd : subcommands_) {
             if (subcmd.second->get_doc().empty()) { continue; }
             const bool start_from_new_line = subcmd.first.size() > max_margin;
-            if (coloring == text_coloring::colored) { osb.write(color_green); }
-            osb.put('\n').fill_n(tab_size, ' ').write(subcmd.first);
-            if (coloring == text_coloring::colored) { osb.write(color_normal); }
+            if (coloring == text_coloring::colored) { out.write(color_green); }
+            out.put('\n').fill_n(tab_size, ' ').write(subcmd.first);
+            if (coloring == text_coloring::colored) { out.write(color_normal); }
             if (start_from_new_line) {
-                osb.put('\n').fill_n(tab_size + gap + max_margin, ' ');
+                out.put('\n').fill_n(tab_size + gap + max_margin, ' ');
             } else {
-                osb.fill_n(width + gap - subcmd.first.size(), ' ');
+                out.fill_n(width + gap - subcmd.first.size(), ' ');
             }
-            detail::print_text_with_margin<CharT>(osb, subcmd.second->get_doc(),
+            detail::print_text_with_margin<CharT>(out, subcmd.second->get_doc(),
                                                   tab_size + gap + (start_from_new_line ? max_margin : width));
         }
 
-        osb.put('\n');
-        if (end_width_nl) { osb.put('\n'); }
+        out.put('\n');
+        if (end_width_nl) { out.put('\n'); }
     };
 
     if (!overview_.empty()) {
-        if (coloring == text_coloring::colored) { osb.write(color_br_white); }
+        if (coloring == text_coloring::colored) { out.write(color_br_white); }
         const auto label_overview = string_literal<CharT, 'O', 'V', 'E', 'R', 'V', 'I', 'E', 'W', ':', ' '>{}();
-        osb.write(label_overview);
-        if (coloring == text_coloring::colored) { osb.write(color_normal); }
-        detail::print_text_with_margin<CharT>(osb, overview_, start_with_nl ? tab_size : label_overview.size());
-        osb.put('\n');
+        out.write(label_overview);
+        if (coloring == text_coloring::colored) { out.write(color_normal); }
+        detail::print_text_with_margin<CharT>(out, overview_, start_with_nl ? tab_size : label_overview.size());
+        out.put('\n');
     }
 
     print_usage();
     print_parameters();
     print_options();
     print_subcommands();
-    return std::basic_string<CharT>(osb.data(), osb.size());
+    return std::basic_string<CharT>(out.data(), out.size());
 }
 
 }  // namespace cli
