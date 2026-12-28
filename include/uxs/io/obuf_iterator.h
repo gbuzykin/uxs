@@ -5,13 +5,8 @@
 namespace uxs {
 
 template<typename CharT>
-class basic_obuf_iterator {
+class basic_obuf_iterator : public est::output_iterator_facade<basic_obuf_iterator<CharT>> {
  public:
-    using iterator_category = std::output_iterator_tag;
-    using value_type = void;
-    using difference_type = std::ptrdiff_t;
-    using reference = void;
-    using pointer = void;
     using char_type = CharT;
     using obuf_type = basic_iobuf<CharT>;
     using traits_type = typename obuf_type::traits_type;
@@ -19,17 +14,7 @@ class basic_obuf_iterator {
 
     explicit basic_obuf_iterator(obuf_type& buf) noexcept : buf_(&buf) {}
 
-    basic_obuf_iterator& operator=(char_type ch) {
-        assert(buf_ != nullptr);
-        buf_->put(ch);
-        return *this;
-    }
-
-    bool failed() const noexcept { return buf_->eof(); }
-
-    basic_obuf_iterator& operator*() { return *this; }
-    basic_obuf_iterator& operator++() { return *this; }
-    basic_obuf_iterator operator++(int) { return *this; }
+    void operator()(char_type ch) const { buf_->put(ch); }
 
  private:
     obuf_type* buf_;

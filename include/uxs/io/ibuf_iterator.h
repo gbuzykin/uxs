@@ -31,6 +31,7 @@ class basic_ibuf_iterator
         assert(buf_ != nullptr);
         return traits_type::to_char_type(val_);
     }
+
     bool is_equal_to(const basic_ibuf_iterator& it) const noexcept { return buf_ == it.buf_; }
 
  private:
