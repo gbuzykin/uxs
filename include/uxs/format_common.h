@@ -2,6 +2,7 @@
 
 #include "string_util.h"
 
+#include <cstdint>
 #include <stdexcept>
 
 namespace uxs {

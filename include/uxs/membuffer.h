@@ -2,7 +2,8 @@
 
 #include "except.h"
 #include "iterator.h"
-#include "string_view.h"
+#include "string_view.h"  // IWYU pragma: keep
+#include "utility.h"
 
 #include <algorithm>
 #include <cstring>

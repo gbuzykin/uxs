@@ -1,7 +1,7 @@
 #pragma once
 
 #include "iterator.h"
-#include "string_view.h"
+#include "string_view.h"  // IWYU pragma: keep
 
 #include <array>
 #include <string>

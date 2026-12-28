@@ -1,6 +1,7 @@
 #pragma once
 
 #include "format_common.h"
+#include "utility.h"
 
 #include <exception>
 

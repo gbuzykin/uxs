@@ -1,6 +1,6 @@
 #pragma once
 
-#include "utility.h"  // IWYU pragma: keep
+#include "type_traits.h"  // IWYU pragma: keep
 
 #include <memory>
 

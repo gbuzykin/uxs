@@ -2,9 +2,8 @@
 
 #include "chars.h"
 #include "format_common.h"  // IWYU pragma: export
-#include "span.h"
+#include "span.h"           // IWYU pragma: keep
 #include "string_conv_common.h"
-#include "type_traits.h"
 
 namespace uxs {
 

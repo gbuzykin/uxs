@@ -1,11 +1,12 @@
 #pragma once
 
-#include "utility.h"
+#include "type_traits.h"
 
 #include <cassert>  // IWYU pragma: keep
 #include <iterator>
-#include <limits>
+#include <limits>  // IWYU pragma: keep
 #include <memory>
+#include <utility>
 
 #if UXS_ITERATOR_DEBUG_LEVEL != 0
 #    define uxs_iterator_assert(cond) assert(cond)

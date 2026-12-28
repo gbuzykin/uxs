@@ -2,6 +2,7 @@
 
 #include "except.h"
 #include "iterator.h"
+#include "utility.h"
 
 #include <algorithm>
 #include <cstring>

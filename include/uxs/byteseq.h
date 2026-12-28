@@ -3,6 +3,8 @@
 #include "raw_ptr.h"
 #include "span.h"
 
+#include <cstdint>
+
 namespace uxs {
 
 template<typename Alloc>
