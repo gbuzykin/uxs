@@ -318,7 +318,7 @@ void format_century(StrTy& out, std::chrono::year y) {
 template<typename StrTy>
 void format_year_yy(StrTy& out, std::chrono::year y) {
     const int year = static_cast<int>(y) % 100;
-    append_2digs(out, year >= 0 ? year : year + 100);
+    append_2digs(out, year >= 0 ? year : -year);
 }
 
 template<typename StrTy>
