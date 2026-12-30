@@ -2,6 +2,7 @@
 
 #include "cow_ptr.h"
 #include "optional.h"
+#include "raw_ptr.h"
 #include "serialize.h"    // IWYU pragma: keep
 #include "string_conv.h"  // IWYU pragma: keep
 #include "type_traits.h"
@@ -259,7 +260,7 @@ class variant {
         return val;
     }
 
-    bool has_value() const noexcept { return vtable_ != nullptr; }
+    bool has_value() const noexcept { return !!vtable_; }
     variant_id_t type() const noexcept { return vtable_ ? vtable_->type : variant_id::invalid; }
 
     void reset() noexcept {
@@ -337,6 +338,23 @@ class variant {
 #undef UXS_VARIANT_IMPLEMENT_SCALAR_INIT_AND_COMPARE
 
  private:
+    template<typename Ty>
+    friend struct variant_type_impl;
+
+    template<typename U, typename Ty, typename = void>
+    struct getters;
+
+    using vtable_ptr = raw_ptr<detail::variant_vtable_t>;
+
+    UXS_EXPORT static detail::variant_vtable_t* vtables_[];
+    vtable_ptr vtable_{nullptr};
+    detail::variant_storage_t data_;
+
+    static vtable_ptr get_vtable(variant_id_t type) noexcept {
+        assert(type <= variant_id::max_type_id);
+        return vtable_ptr(vtables_[static_cast<std::uint32_t>(type)]);
+    }
+
     template<typename U, typename Ty = std::decay_t<U>, typename = std::enable_if_t<is_variant_compatible<Ty>::value>>
     void assign_impl(U&& val);
 
@@ -374,26 +392,11 @@ class variant {
 
     UXS_EXPORT friend bibuf& operator>>(bibuf& is, variant& v);
     UXS_EXPORT friend biobuf& operator<<(biobuf& os, const variant& v);
-
-    template<typename Ty>
-    friend struct variant_type_impl;
-
-    template<typename U, typename Ty, typename = void>
-    struct getters;
-
-    UXS_EXPORT static detail::variant_vtable_t* vtables_[];
-    detail::variant_vtable_t* vtable_ = nullptr;
-    detail::variant_storage_t data_;
-
-    static detail::variant_vtable_t* get_vtable(variant_id_t type) noexcept {
-        assert(type <= variant_id::max_type_id);
-        return vtables_[static_cast<std::uint32_t>(type)];
-    }
 };
 
 template<typename U, typename Ty, typename>
 void variant::assign_impl(U&& val) {
-    auto* val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
+    const auto val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
     assert(val_vtable);
     if (vtable_ == val_vtable) {
         variant_type_impl<Ty>::assign(&data_, std::forward<U>(val));
@@ -412,7 +415,7 @@ void variant::assign_impl(U&& val) {
 template<typename U, typename Ty, typename>
 bool variant::is_equal_to_impl(const U& val) const {
     if (!vtable_) { return false; }
-    auto* val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
+    const auto val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
     assert(vtable_ && val_vtable);
     if (vtable_ == val_vtable) { return *static_cast<const Ty*>(vtable_->get_value_const_ptr(&data_)) == val; }
     Ty tmp;
@@ -473,14 +476,14 @@ template<typename U, typename Ty>
 struct variant::getters<U, Ty, std::enable_if_t<std::is_reference<U>::value>> {
     template<typename U_ = U, typename = std::enable_if_t<std::is_const<std::remove_reference_t<U_>>::value>>
     static U_ as(const variant& v) {
-        auto* val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
+        const auto val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
         assert(val_vtable);
         if (v.vtable_ != val_vtable) { throw bad_variant_access(); }
         return *static_cast<const Ty*>(val_vtable->get_value_const_ptr(&v.data_));
     }
     template<typename U_ = U, typename = std::enable_if_t<!std::is_const<std::remove_reference_t<U_>>::value>>
     static U_ as(variant& v) {
-        auto* val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
+        const auto val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
         assert(val_vtable);
         if (v.vtable_ != val_vtable) { throw bad_variant_access(); }
         return std::forward<U>(*static_cast<Ty*>(val_vtable->get_value_ptr(&v.data_)));
@@ -500,7 +503,7 @@ U variant::as_impl() {
 template<typename Ty, typename>
 est::optional<Ty> variant::get_impl() const {
     if (!vtable_) { return est::nullopt; }
-    auto* val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
+    const auto val_vtable = get_vtable(variant_type_impl<Ty>::type_id);
     assert(vtable_ && val_vtable);
     if (vtable_ == val_vtable) { return *static_cast<const Ty*>(vtable_->get_value_const_ptr(&data_)); }
     est::optional<Ty> result(est::in_place);
